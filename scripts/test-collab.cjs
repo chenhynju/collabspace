@@ -13,6 +13,7 @@ const tests = [
   "packages/collab-store/tests/board.test.cjs",
   "packages/collab-store/tests/diagram.test.cjs",
   "packages/collab-store/tests/palette.test.cjs",
+  "packages/collab-store/tests/protocol-frames.test.cjs",
   "packages/collab-store/tests/mermaid.test.cjs",
   "packages/collab-store/tests/markdown.test.cjs",
   "packages/collab-store/tests/office.test.cjs",

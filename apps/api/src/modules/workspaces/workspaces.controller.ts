@@ -10,16 +10,16 @@ import {
   Req,
   NotFoundException,
   ConflictException,
-} from '@nestjs/common';
-import { Request } from 'express';
-import { PrismaService } from '../../prisma/prisma.service';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AuditService, BusinessType } from '../audit/audit.service';
-import { IsString, MinLength, MaxLength, IsOptional } from 'class-validator';
+} from "@nestjs/common";
+import { Request } from "express";
+import { PrismaService } from "../../prisma/prisma.service";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { RequirePermissions } from "../../common/decorators/permissions.decorator";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { AuditService, BusinessType } from "../audit/audit.service";
+import { IsString, MinLength, MaxLength, IsOptional } from "class-validator";
 
 class CreateWorkspaceDto {
   @IsString()
@@ -46,7 +46,7 @@ class UpdateWorkspaceDto {
   description?: string;
 }
 
-@Controller('workspaces')
+@Controller("workspaces")
 @UseGuards(OrgContextGuard, PermissionsGuard)
 export class WorkspacesController {
   constructor(
@@ -55,19 +55,19 @@ export class WorkspacesController {
   ) {}
 
   @Get()
-  @RequirePermissions('workspace:list')
+  @RequirePermissions("workspace:list")
   list(@CurrentOrg() org: OrgContext) {
     return this.prisma.withOrg(org.organizationId, (tx) =>
       tx.workspace.findMany({
         where: { organizationId: org.organizationId },
         include: { _count: { select: { projects: true } } },
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: "asc" },
       }),
     );
   }
 
   @Post()
-  @RequirePermissions('workspace:add')
+  @RequirePermissions("workspace:add")
   create(
     @Body() dto: CreateWorkspaceDto,
     @CurrentOrg() org: OrgContext,
@@ -85,24 +85,24 @@ export class WorkspacesController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: user.id,
-        title: '工作区管理',
+        title: "工作区管理",
         businessType: BusinessType.INSERT,
-        action: 'workspace:add',
-        resourceType: 'Workspace',
+        action: "workspace:add",
+        resourceType: "Workspace",
         resourceId: ws.id,
         after: { name: ws.name },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
       return ws;
     });
   }
 
-  @Patch(':id')
-  @RequirePermissions('workspace:edit')
+  @Patch(":id")
+  @RequirePermissions("workspace:edit")
   update(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Body() dto: UpdateWorkspaceDto,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() user: { id: string },
@@ -119,25 +119,25 @@ export class WorkspacesController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: user.id,
-        title: '工作区管理',
+        title: "工作区管理",
         businessType: BusinessType.UPDATE,
-        action: 'workspace:edit',
-        resourceType: 'Workspace',
+        action: "workspace:edit",
+        resourceType: "Workspace",
         resourceId: id,
         before,
         after: updated,
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'PATCH',
+        requestMethod: "PATCH",
       });
       return updated;
     });
   }
 
-  @Delete(':id')
-  @RequirePermissions('workspace:remove')
+  @Delete(":id")
+  @RequirePermissions("workspace:remove")
   remove(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() user: { id: string },
     @Req() req: Request,
@@ -147,13 +147,13 @@ export class WorkspacesController {
         where: { id, organizationId: org.organizationId },
       });
       if (!before) {
-        throw new NotFoundException({ code: 'WORKSPACE_NOT_FOUND', message: '工作区不存在' });
+        throw new NotFoundException({ code: "WORKSPACE_NOT_FOUND", message: "工作区不存在" });
       }
       // 非空保护：工作区内仍有项目时拒绝删除（项目会随级联被一并删除）
       const projectCount = await tx.project.count({ where: { workspaceId: id } });
       if (projectCount > 0) {
         throw new ConflictException({
-          code: 'WORKSPACE_NOT_EMPTY',
+          code: "WORKSPACE_NOT_EMPTY",
           message: `工作区内还有 ${projectCount} 个项目，请先删除或移出项目`,
         });
       }
@@ -161,15 +161,15 @@ export class WorkspacesController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: user.id,
-        title: '工作区管理',
+        title: "工作区管理",
         businessType: BusinessType.DELETE,
-        action: 'workspace:remove',
-        resourceType: 'Workspace',
+        action: "workspace:remove",
+        resourceType: "Workspace",
         resourceId: id,
         before,
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'DELETE',
+        requestMethod: "DELETE",
       });
       return { deleted: true, id };
     });

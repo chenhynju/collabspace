@@ -1,5 +1,5 @@
-import { Injectable, LoggerService, LogLevel } from '@nestjs/common';
-import { AsyncLocalStorage } from 'async_hooks';
+import { Injectable, LoggerService, LogLevel } from "@nestjs/common";
+import { AsyncLocalStorage } from "async_hooks";
 
 /** 请求级上下文存储，让日志自动携带 traceId（不依赖静态变量，避免并发串扰） */
 export const requestContext = new AsyncLocalStorage<{ traceId?: string }>();
@@ -15,32 +15,32 @@ export class StructuredLogger implements LoggerService {
     const entry: Record<string, unknown> = {
       ts: new Date().toISOString(),
       level,
-      msg: typeof message === 'string' ? message : safeStringify(message),
+      msg: typeof message === "string" ? message : safeStringify(message),
     };
     if (context) entry.context = context;
     if (ctx?.traceId) entry.traceId = ctx.traceId;
     if (trace) entry.trace = trace;
-    const stream = level === 'error' || level === 'fatal' ? process.stderr : process.stdout;
-    stream.write(JSON.stringify(entry) + '\n');
+    const stream = level === "error" || level === "fatal" ? process.stderr : process.stdout;
+    stream.write(JSON.stringify(entry) + "\n");
   }
 
   log(message: any, context?: string) {
-    this.emit('log', message, context);
+    this.emit("log", message, context);
   }
   error(message: any, trace?: string, context?: string) {
-    this.emit('error', message, context, trace);
+    this.emit("error", message, context, trace);
   }
   warn(message: any, context?: string) {
-    this.emit('warn', message, context);
+    this.emit("warn", message, context);
   }
   debug?(message: any, context?: string) {
-    this.emit('debug', message, context);
+    this.emit("debug", message, context);
   }
   verbose?(message: any, context?: string) {
-    this.emit('verbose', message, context);
+    this.emit("verbose", message, context);
   }
   fatal?(message: any, traceOrContext?: string, context?: string) {
-    this.emit('fatal', message, context, traceOrContext);
+    this.emit("fatal", message, context, traceOrContext);
   }
 }
 

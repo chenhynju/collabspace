@@ -4,10 +4,10 @@ import {
   ExecutionContext,
   ForbiddenException,
   BadRequestException,
-} from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { MemberStatus, CommonStatus } from '@prisma/client';
-import type { OrgContext } from '../decorators/current-org.decorator';
+} from "@nestjs/common";
+import { PrismaService } from "../../prisma/prisma.service";
+import { MemberStatus, CommonStatus } from "@prisma/client";
+import type { OrgContext } from "../decorators/current-org.decorator";
 
 /**
  * 组织上下文守卫：
@@ -22,13 +22,13 @@ export class OrgContextGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
-    if (!user) throw new ForbiddenException({ code: 'FORBIDDEN', message: '未登录' });
+    if (!user) throw new ForbiddenException({ code: "FORBIDDEN", message: "未登录" });
 
-    const orgId = (request.headers['x-organization-id'] as string)?.trim();
+    const orgId = (request.headers["x-organization-id"] as string)?.trim();
     if (!orgId) {
       throw new BadRequestException({
-        code: 'ORG_REQUIRED',
-        message: '缺少组织上下文（x-organization-id）',
+        code: "ORG_REQUIRED",
+        message: "缺少组织上下文（x-organization-id）",
       });
     }
 
@@ -50,19 +50,19 @@ export class OrgContextGuard implements CanActivate {
     );
 
     if (!membership) {
-      throw new ForbiddenException({ code: 'NOT_MEMBER', message: '你不是该组织的成员' });
+      throw new ForbiddenException({ code: "NOT_MEMBER", message: "你不是该组织的成员" });
     }
     if (membership.status !== MemberStatus.ACTIVE) {
       throw new ForbiddenException({
-        code: 'MEMBERSHIP_INACTIVE',
-        message: '成员状态无效（已暂停或移除）',
+        code: "MEMBERSHIP_INACTIVE",
+        message: "成员状态无效（已暂停或移除）",
       });
     }
 
     const roleIds: string[] = [];
     const roleKeys: string[] = [];
     const perms = new Set<string>();
-    const dataScopes = new Set<OrgContext['dataScopes'][number]>();
+    const dataScopes = new Set<OrgContext["dataScopes"][number]>();
 
     for (const mr of membership.roles) {
       const role = mr.role;

@@ -29,19 +29,48 @@ export type BoardShape = {
     | "database"
     | "server"
     | "cloud"
-    | "actor";
+    | "actor"
+    | "umlClass"
+    | "umlInterface"
+    | "umlComponent"
+    | "umlPackage"
+    | "umlUseCase"
+    | "umlLifeline"
+    | "erdEntity"
+    | "erdRelationship"
+    | "router"
+    | "switch"
+    | "firewall"
+    | "loadBalancer"
+    | "internet"
+    | "aws"
+    | "azure"
+    | "gcp"
+    | "cloudStorage"
+    | "cloudQueue"
+    | "k8sPod"
+    | "k8sService"
+    | "k8sDeployment"
+    | "k8sIngress"
+    | "bpmnStart"
+    | "bpmnEnd"
+    | "bpmnTask"
+    | "bpmnGateway"
+    | "bpmnSubprocess";
   geometry: { x: number; y: number; w: number; h: number };
   text: string;
   fill: "#fef3c7" | "#dbeafe" | "#dcfce7" | "#fce7f3" | "#ffffff";
   order: number;
   parent?: string;
   binding?: { from: string; to: string; style: "straight" | "elbow" | "curve" };
+  points?: { x1: number; y1: number; x2: number; y2: number };
 };
 export const boardShape: z.ZodTypeAny;
 export const shapeCatalog: readonly {
   type: BoardShape["type"];
   label: string;
   group: string;
+  keywords?: string;
 }[];
 export function validateBoard(shapes: Record<string, unknown>): void;
 export function connectorPath(
@@ -53,7 +82,4 @@ export function layoutMindmap(
   items: (BoardShape & { id: string })[],
 ): Record<string, BoardShape["geometry"]>;
 export function parseMermaid(input: string): (BoardShape & { id: string })[];
-export function exportMermaid(
-  items: (BoardShape & { id: string })[],
-  mind?: boolean,
-): string;
+export function exportMermaid(items: (BoardShape & { id: string })[], mind?: boolean): string;

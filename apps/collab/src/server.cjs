@@ -12,22 +12,41 @@ function start({
   let draining = false;
   const metrics = { updates: 0, rejected: 0, connections: 0 };
   const pendingCommits = new Map();
-  let metadataClient,metadataRetry;
-  const listenMetadata=async()=>{
-    if(draining)return;
-    try{
-      metadataClient=await store.listenMetadata(async hint=>{
-        if(typeof hint.org!=='string'||typeof hint.docId!=='string')return;
-        const recipients=rooms.get(`${hint.org}:${hint.docId}`);
-        if(!recipients)return;
-        await Promise.all([...recipients].map(s=>store.metadataDelivery(s.ctx,s.docId,()=>send(s,{type:'metadata-changed'})).catch(e=>{if([401,403,404].includes(e.status))s.close(4003,'Access revoked');})));
+  let metadataClient, metadataRetry;
+  // A notification is a hint. Recheck access for each socket before delivery.
+  const listenMetadata = async () => {
+    if (draining) return;
+    try {
+      metadataClient = await store.listenMetadata(async (hint) => {
+        if (typeof hint.org !== "string" || typeof hint.docId !== "string") return;
+        const recipients = rooms.get(`${hint.org}:${hint.docId}`);
+        if (!recipients) return;
+        await Promise.all(
+          [...recipients].map((s) =>
+            store
+              .metadataDelivery(s.ctx, s.docId, () => send(s, { type: "metadata-changed" }))
+              .catch((e) => {
+                if ([401, 403, 404].includes(e.status)) s.close(4003, "Access revoked");
+              }),
+          ),
+        );
       });
-      const lost=()=>{if(!metadataClient)return;const c=metadataClient;metadataClient=undefined;c.release(true);if(!draining)metadataRetry=setTimeout(listenMetadata,1000);};
-      metadataClient.on('error',lost);
-      metadataClient.on('end',lost);
-    }catch{if(!draining)metadataRetry=setTimeout(listenMetadata,2000);}
+      const lost = () => {
+        if (!metadataClient) return;
+        const c = metadataClient;
+        metadataClient = undefined;
+        c.release(true);
+        if (!draining) metadataRetry = setTimeout(listenMetadata, 1000);
+      };
+      metadataClient.on("error", lost);
+      metadataClient.on("end", lost);
+    } catch {
+      if (!draining) metadataRetry = setTimeout(listenMetadata, 2000);
+    }
   };
-  const metadataReady=store.listenMetadata?listenMetadata():Promise.resolve();
+  const metadataReady = store.listenMetadata ? listenMetadata() : Promise.resolve();
+
+  // Batch updates for the same document. Callers wait for storage before sending an ACK.
   function commitUpdate(ctx, id, input) {
     return new Promise((resolve, reject) => {
       const key = `${ctx.org}:${id}`;
@@ -39,9 +58,7 @@ function start({
           pendingCommits.delete(key);
           try {
             const results = await store.updateBatch(id, pending);
-            results.forEach((r, i) =>
-              r.ok ? pending[i].resolve(r) : pending[i].reject(r.error),
-            );
+            results.forEach((r, i) => (r.ok ? pending[i].resolve(r) : pending[i].reject(r.error)));
           } catch (e) {
             pending.forEach((p) => p.reject(e));
           }
@@ -74,10 +91,7 @@ function start({
     maxPayload: MAX_FRAME_BYTES,
     perMessageDeflate: false,
     verifyClient: ({ origin, req }) =>
-      !draining &&
-      req.url === "/collab" &&
-      origins.includes(origin) &&
-      wss.clients.size < 200,
+      !draining && req.url === "/collab" && origins.includes(origin) && wss.clients.size < 200,
   });
   function send(s, msg) {
     if (s.readyState !== WebSocket.OPEN) return;
@@ -94,22 +108,22 @@ function start({
     // Never trust client user names/ids. All delivery rechecks current ACL.
     let audience;
     try {
-      audience = new Map(
-        (await store.audience(s.ctx, s.docId)).map((r) => [r.user_id, r]),
-      );
+      audience = new Map((await store.audience(s.ctx, s.docId)).map((r) => [r.user_id, r]));
     } catch (e) {
       if ([401, 403, 404].includes(e.status)) {
         s.close(4003, "Access revoked");
-        const next=[...room(s)].find(p=>p!==s&&p.readyState===WebSocket.OPEN);
-        if(next)await presence(next);
-      }
-      else send(s, { type: "error", code: "DATABASE_UNAVAILABLE" });
+        const next = [...room(s)].find((p) => p !== s && p.readyState === WebSocket.OPEN);
+        if (next) await presence(next);
+      } else send(s, { type: "error", code: "DATABASE_UNAVAILABLE" });
       return;
     }
     const members = [];
     for (const p of room(s)) {
       const authorized = audience.get(p.ctx.user);
-      if (authorized && (!p.ctx.credentialState||p.ctx.credentialState===authorized.credentialState)) {
+      if (
+        authorized &&
+        (!p.ctx.credentialState || p.ctx.credentialState === authorized.credentialState)
+      ) {
         members.push({
           sessionId: p.sessionId,
           userId: p.ctx.user,
@@ -120,8 +134,7 @@ function start({
       } else p.close(4003, "Access revoked");
     }
     for (const p of room(s)) {
-      if (p.readyState === WebSocket.OPEN)
-        send(p, { type: "presence", members });
+      if (p.readyState === WebSocket.OPEN) send(p, { type: "presence", members });
     }
   }
   wss.on("connection", (s) => {
@@ -166,11 +179,14 @@ function start({
             const a = auth.parse(data);
             const ctx = { org: a.org, user: a.user };
             const info = await store.consume(ctx, a.docId, a.ticket);
-            ctx.credentialState=info.credentialState;
+            ctx.credentialState = info.credentialState;
             // Old ProseMirror schemas normalize unknown image/formula nodes away. Do
             // not let an old document client sync or submit destructive cleanup.
-            if((info.kind==="DOCUMENT" && a.docSchema!==4) || (info.kind==='MARKDOWN' && ![3,4].includes(a.docSchema)))
-              throw new StoreError(409,"CLIENT_UPGRADE_REQUIRED");
+            if (
+              (info.kind === "DOCUMENT" && a.docSchema !== 4) ||
+              (info.kind === "MARKDOWN" && ![3, 4].includes(a.docSchema))
+            )
+              throw new StoreError(409, "CLIENT_UPGRADE_REQUIRED");
             const key = `${ctx.org}:${a.docId}`;
             let r = rooms.get(key);
             if (!r) {
@@ -214,8 +230,11 @@ function start({
           for (const peer of room(s)) {
             if (peer === s) continue;
             const reader = readers.get(peer.ctx.user);
-            const role=reader?.role;
-            if (!role||(peer.ctx.credentialState&&peer.ctx.credentialState!==reader.credentialState)) {
+            const role = reader?.role;
+            if (
+              !role ||
+              (peer.ctx.credentialState && peer.ctx.credentialState !== reader.credentialState)
+            ) {
               peer.close(4003, "Access revoked");
               continue;
             }
@@ -237,9 +256,9 @@ function start({
                 ? "INVALID_FRAME"
                 : "DATABASE_UNAVAILABLE";
           send(s, { type: "error", code });
-          if(code==="CLIENT_UPGRADE_REQUIRED") s.close(4009,"Refresh page to update document editor");
-          if ([401, 403, 404].includes(e.status))
-            s.close(4003, "Access revoked");
+          if (code === "CLIENT_UPGRADE_REQUIRED")
+            s.close(4009, "Refresh page to update document editor");
+          if ([401, 403, 404].includes(e.status)) s.close(4003, "Access revoked");
         })
         .finally(() => {
           s.queued--;
@@ -273,9 +292,7 @@ function start({
   }, 10000);
   timer.unref();
   server.listen(port, process.env.COLLAB_HOST || "127.0.0.1", () =>
-    console.log(
-      `CollabSpace WS listening on 127.0.0.1:${server.address().port}`,
-    ),
+    console.log(`CollabSpace WS listening on 127.0.0.1:${server.address().port}`),
   );
   return {
     server,
@@ -285,7 +302,12 @@ function start({
     async close() {
       draining = true;
       clearTimeout(metadataRetry);
-      if(metadataClient){const c=metadataClient;metadataClient=undefined;await c.query('UNLISTEN collab_metadata').catch(()=>{});c.release();}
+      if (metadataClient) {
+        const c = metadataClient;
+        metadataClient = undefined;
+        await c.query("UNLISTEN collab_metadata").catch(() => {});
+        c.release();
+      }
       clearInterval(timer);
       await Promise.all([...wss.clients].map((s) => s.chain));
       for (const s of wss.clients) s.close(1001, "Server restarting");
@@ -312,9 +334,7 @@ if (require.main === module) {
       });
   }
   main().catch(() => {
-    console.error(
-      "Collaboration startup refused: database runtime safety check failed",
-    );
+    console.error("Collaboration startup refused: database runtime safety check failed");
     process.exitCode = 1;
   });
 }

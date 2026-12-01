@@ -1,6 +1,6 @@
-import { Module } from '@nestjs/common';
-import { RolesController } from './roles.controller';
-import { AuditModule } from '../audit/audit.module';
+import { Module } from "@nestjs/common";
+import { RolesController } from "./roles.controller";
+import { AuditModule } from "../audit/audit.module";
 
 @Module({
   imports: [AuditModule],

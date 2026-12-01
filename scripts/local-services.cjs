@@ -23,9 +23,7 @@ for (const [name, cwd, args] of [
     "web",
     "apps/web",
     [
-      createRequire(join(root, "apps/web/package.json")).resolve(
-        "next/dist/bin/next",
-      ),
+      createRequire(join(root, "apps/web/package.json")).resolve("next/dist/bin/next"),
       "dev",
       "-p",
       "43120",
@@ -38,9 +36,7 @@ for (const [name, cwd, args] of [
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
-  const log = createWriteStream(
-    join(root, ".test-runs/collab-local", `${name}.log`),
-  );
+  const log = createWriteStream(join(root, ".test-runs/collab-local", `${name}.log`));
   p.stdout.pipe(log);
   p.stderr.pipe(log);
   p.on("error", (e) => console.error(name, e));

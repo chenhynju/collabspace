@@ -1,9 +1,9 @@
-import { Injectable, NestMiddleware } from '@nestjs/common';
-import { Request, Response, NextFunction } from 'express';
-import { nanoid } from 'nanoid';
-import { requestContext } from '../services/structured-logger.service';
+import { Injectable, NestMiddleware } from "@nestjs/common";
+import { Request, Response, NextFunction } from "express";
+import { nanoid } from "nanoid";
+import { requestContext } from "../services/structured-logger.service";
 
-export const TRACE_ID_HEADER = 'x-trace-id';
+export const TRACE_ID_HEADER = "x-trace-id";
 
 @Injectable()
 export class TraceIdMiddleware implements NestMiddleware {

@@ -7,8 +7,8 @@
  *
  * 用 DATABASE_ADMIN_URL（超级用户）执行。
  */
-import { PrismaClient } from '@prisma/client';
-import 'dotenv/config';
+import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
 
 const admin = new PrismaClient({
   datasources: { db: { url: process.env.DATABASE_ADMIN_URL ?? process.env.DATABASE_URL } },
@@ -16,7 +16,7 @@ const admin = new PrismaClient({
 
 async function main() {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL 未设置');
+  if (!url) throw new Error("DATABASE_URL 未设置");
   const appUser = decodeURIComponent(new URL(url).username);
 
   await admin.$executeRawUnsafe(`GRANT pg_read_all_stats TO "${appUser}"`);

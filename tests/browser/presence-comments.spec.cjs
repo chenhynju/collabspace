@@ -52,12 +52,8 @@ test("same-user tabs deduplicate presence; disconnect expires and deleted-source
   }
   async function open(c) {
     const page = await c.newPage();
-    await page.goto(
-      `${config.WEB_URL}/projects/${config.TEST_PROJECT}/documents/${doc.id}`,
-    );
-    await expect(
-      page.getByText("已保存到服务器", { exact: false }),
-    ).toBeVisible();
+    await page.goto(`${config.WEB_URL}/projects/${config.TEST_PROJECT}/documents/${doc.id}`);
+    await expect(page.getByText("已保存到服务器", { exact: false })).toBeVisible();
     return page;
   }
   try {
@@ -68,25 +64,21 @@ test("same-user tabs deduplicate presence; disconnect expires and deleted-source
     const other = await open(b);
     const online = page.getByLabel("在线成员");
     await expect(online).toContainText(member.name);
-    expect(
-      (await online.textContent()).split(owner.name).slice(1),
-    ).toHaveLength(1);
+    expect((await online.textContent()).split(owner.name).slice(1)).toHaveLength(1);
     await b.setOffline(true);
     await expect(online).not.toContainText(member.name, { timeout: 30000 });
     await expect(online).toContainText(owner.name);
     await expect(online).toContainText("1 人在线");
     const editor = page.getByRole("textbox", { name: "协作文档正文" });
     await editor.fill("Original quoted passage");
-    await expect(page.getByText('已保存到服务器',{exact:false})).toBeVisible();
+    await expect(page.getByText("已保存到服务器", { exact: false })).toBeVisible();
     await editor.press("Control+Home");
     await editor.press("Control+Shift+End");
-    await expect(page.getByRole('button',{name:'评论选中内容',exact:true})).toBeVisible();
+    await expect(page.getByRole("button", { name: "评论选中内容", exact: true })).toBeVisible();
     await page
       .getByRole("textbox", { name: "评论内容" })
       .fill("Keep this discussion after deleting the source");
-    await page
-      .getByRole("button", { name: "评论选中内容", exact: true })
-      .click({timeout:20000});
+    await page.getByRole("button", { name: "评论选中内容", exact: true }).click({ timeout: 20000 });
     await expect(
       page.getByText("Keep this discussion after deleting the source", {
         exact: true,
@@ -99,9 +91,7 @@ test("same-user tabs deduplicate presence; disconnect expires and deleted-source
         exact: true,
       }),
     ).toBeVisible();
-    await expect(
-      page.getByText("已保存到服务器", { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText("已保存到服务器", { exact: false })).toBeVisible();
     await page.reload();
     await expect(page.getByText(/^原文已删除 ·/)).toBeVisible();
   } finally {

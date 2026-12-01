@@ -55,9 +55,7 @@ test("shape library: native drag-drop, edit/move/resize/type, duplicate/undo and
       { token, org: config.TEST_ORG },
     );
     const p = await c.newPage();
-    await p.goto(
-      `${config.WEB_URL}/projects/${config.TEST_PROJECT}/documents/${d.id}`,
-    );
+    await p.goto(`${config.WEB_URL}/projects/${config.TEST_PROJECT}/documents/${d.id}`);
     await p.getByRole("button", { name: "自由画布", exact: true }).click();
     await expect(p.getByTestId("whiteboard-canvas")).toBeVisible({
       timeout: 60000,
@@ -65,9 +63,9 @@ test("shape library: native drag-drop, edit/move/resize/type, duplicate/undo and
     return p;
   };
   const saved = (p) =>
-    expect(
-      p.getByRole("status").filter({ hasText: "已保存到服务器" }),
-    ).toBeVisible({ timeout: 60000 });
+    expect(p.getByRole("status").filter({ hasText: "已保存到服务器" })).toBeVisible({
+      timeout: 60000,
+    });
   try {
     const a = await client(owner),
       b = await client(peer),
@@ -78,9 +76,7 @@ test("shape library: native drag-drop, edit/move/resize/type, duplicate/undo and
     const canvas = (p) => p.getByTestId("whiteboard-canvas"),
       shapes = (p) => canvas(p).getByTestId("board-shape");
     for (const [i, s] of shapeCatalog.entries()) {
-      await expect(
-        v.getByRole("button", { name: "图元 " + s.label, exact: true }),
-      ).toBeDisabled();
+      await expect(v.getByRole("button", { name: "图元 " + s.label, exact: true })).toBeDisabled();
       await a
         .getByRole("button", { name: "图元 " + s.label, exact: true })
         .dragTo(canvas(a), { targetPosition: { x: 160 + i * 30, y: 160 } });

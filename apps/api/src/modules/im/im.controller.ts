@@ -14,27 +14,33 @@ import {
   BadRequestException,
   NotFoundException,
   ForbiddenException,
-} from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import type { Request, Response } from 'express';
-import { mkdirSync, writeFileSync, createReadStream, statSync } from 'fs';
-import * as path from 'path';
-import { nanoid } from 'nanoid';
-import { wavInfo } from '../voice/voice-domain';
-import { PrismaService } from '../../prisma/prisma.service';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AuditService, BusinessType } from '../audit/audit.service';
-import { RealtimeEventsService } from '../realtime/realtime-events.service';
-import { CreateDirectDto, CreateGroupDto, AddMembersDto, SendMessageDto, MarkReadDto } from './dto/im.dto';
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import type { Request, Response } from "express";
+import { mkdirSync, writeFileSync, createReadStream, statSync } from "fs";
+import * as path from "path";
+import { nanoid } from "nanoid";
+import { wavInfo } from "../voice/voice-domain";
+import { PrismaService } from "../../prisma/prisma.service";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { RequirePermissions } from "../../common/decorators/permissions.decorator";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { AuditService, BusinessType } from "../audit/audit.service";
+import { RealtimeEventsService } from "../realtime/realtime-events.service";
+import {
+  CreateDirectDto,
+  CreateGroupDto,
+  AddMembersDto,
+  SendMessageDto,
+  MarkReadDto,
+} from "./dto/im.dto";
 
-const UPLOAD_ROOT = path.resolve(process.env.UPLOAD_ROOT || path.join(process.cwd(), '.uploads'));
+const UPLOAD_ROOT = path.resolve(process.env.UPLOAD_ROOT || path.join(process.cwd(), ".uploads"));
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
-@Controller('conversations')
+@Controller("conversations")
 export class ImController {
   constructor(
     private readonly prisma: PrismaService,
@@ -47,24 +53,25 @@ export class ImController {
   /** 我所在的会话列表（含未读数与最后一条消息） */
   @Get()
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:view')
+  @RequirePermissions("im:view")
   async list(@CurrentOrg() org: OrgContext, @CurrentUser() me: { id: string }) {
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const memberships = await tx.conversationMember.findMany({
-        where: { organizationId: org.organizationId, userId: me.id, status: 'ACTIVE' },
+        where: { organizationId: org.organizationId, userId: me.id, status: "ACTIVE" },
         include: { conversation: true },
-        orderBy: { conversation: { lastMessageAt: 'desc' } },
+        orderBy: { conversation: { lastMessageAt: "desc" } },
       });
 
       const results: any[] = [];
       for (const m of memberships) {
         const conv = m.conversation;
-        const peer = conv.type === 'DIRECT'
-          ? await tx.conversationMember.findFirst({
-              where: { conversationId: conv.id, userId: { not: me.id }, status: 'ACTIVE' },
-              select: { user: { select: { id: true, name: true, avatarUrl: true } } },
-            })
-          : null;
+        const peer =
+          conv.type === "DIRECT"
+            ? await tx.conversationMember.findFirst({
+                where: { conversationId: conv.id, userId: { not: me.id }, status: "ACTIVE" },
+                select: { user: { select: { id: true, name: true, avatarUrl: true } } },
+              })
+            : null;
 
         // 未读：lastReadMessageId 对应消息之后、非本人发送的消息数
         let lastReadAt: Date | null = null;
@@ -84,16 +91,23 @@ export class ImController {
         });
         const lastMsg = await tx.message.findFirst({
           where: { conversationId: conv.id },
-          orderBy: { createdAt: 'desc' },
-          select: { id: true, type: true, content: true, senderId: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            type: true,
+            content: true,
+            senderId: true,
+            createdAt: true,
+            sender: { select: { name: true } },
+          },
         });
 
         results.push({
           id: conv.id,
           type: conv.type,
-          title: conv.type === 'DIRECT' ? peer?.user?.name : conv.title,
-          avatarUrl: conv.type === 'DIRECT' ? peer?.user?.avatarUrl : null,
-          peerUserId: conv.type === 'DIRECT' ? peer?.user?.id : null,
+          title: conv.type === "DIRECT" ? peer?.user?.name : conv.title,
+          avatarUrl: conv.type === "DIRECT" ? peer?.user?.avatarUrl : null,
+          peerUserId: conv.type === "DIRECT" ? peer?.user?.id : null,
           lastMessage: lastMsg,
           unreadCount: unread,
           myRole: m.role,
@@ -104,39 +118,47 @@ export class ImController {
   }
 
   /** 创建或复用私聊 */
-  @Post('direct')
+  @Post("direct")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:use')
+  @RequirePermissions("im:use")
   async createDirect(
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Body() dto: CreateDirectDto,
     @Req() req: Request,
   ) {
-    if (dto.userId === me.id) throw new BadRequestException({ code: 'SELF_CHAT', message: '不能与自己私聊' });
+    if (dto.userId === me.id)
+      throw new BadRequestException({ code: "SELF_CHAT", message: "不能与自己私聊" });
 
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       // 校验对方是组织成员
       const peerMs = await tx.membership.findFirst({
-        where: { organizationId: org.organizationId, userId: dto.userId, status: 'ACTIVE' },
+        where: { organizationId: org.organizationId, userId: dto.userId, status: "ACTIVE" },
       });
-      if (!peerMs) throw new NotFoundException({ code: 'NOT_MEMBER', message: '对方不是组织成员' });
+      if (!peerMs) throw new NotFoundException({ code: "NOT_MEMBER", message: "对方不是组织成员" });
 
       const ids = [me.id, dto.userId].sort();
       const directKey = `${org.organizationId}:${ids[0]}:${ids[1]}`;
 
-      let conv = await tx.conversation.findUnique({ where: { organizationId_directKey: { organizationId: org.organizationId, directKey } } });
+      let conv = await tx.conversation.findUnique({
+        where: { organizationId_directKey: { organizationId: org.organizationId, directKey } },
+      });
 
       if (!conv) {
         conv = await tx.conversation.create({
           data: {
             organizationId: org.organizationId,
-            type: 'DIRECT',
+            type: "DIRECT",
             directKey,
             createdById: me.id,
             members: {
               createMany: {
-                data: ids.map((uid) => ({ organizationId: org.organizationId, userId: uid, role: 'MEMBER' as const, status: 'ACTIVE' as const })),
+                data: ids.map((uid) => ({
+                  organizationId: org.organizationId,
+                  userId: uid,
+                  role: "MEMBER" as const,
+                  status: "ACTIVE" as const,
+                })),
               },
             },
           },
@@ -144,15 +166,15 @@ export class ImController {
         await this.audit.record(tx, {
           organizationId: org.organizationId,
           actorId: me.id,
-          title: 'IM',
+          title: "IM",
           businessType: BusinessType.INSERT,
-          action: 'im:direct:create',
-          resourceType: 'Conversation',
+          action: "im:direct:create",
+          resourceType: "Conversation",
           resourceId: conv.id,
-          after: { type: 'DIRECT', peerId: dto.userId },
+          after: { type: "DIRECT", peerId: dto.userId },
           traceId: req.traceId,
           ip: req.ip,
-          requestMethod: 'POST',
+          requestMethod: "POST",
         });
       }
 
@@ -161,30 +183,32 @@ export class ImController {
   }
 
   /** 创建群聊 */
-  @Post('group')
+  @Post("group")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:group:create')
+  @RequirePermissions("im:group:create")
   async createGroup(
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Body() dto: CreateGroupDto,
     @Req() req: Request,
   ) {
-    if (!dto.memberIds.length) throw new BadRequestException({ code: 'MEMBERS_EMPTY', message: '至少拉一个成员' });
+    if (!dto.memberIds.length)
+      throw new BadRequestException({ code: "MEMBERS_EMPTY", message: "至少拉一个成员" });
     const allIds = Array.from(new Set([me.id, ...dto.memberIds]));
 
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const validMembers = await tx.membership.findMany({
-        where: { organizationId: org.organizationId, userId: { in: allIds }, status: 'ACTIVE' },
+        where: { organizationId: org.organizationId, userId: { in: allIds }, status: "ACTIVE" },
         select: { userId: true },
       });
       const validIds = validMembers.map((m) => m.userId);
-      if (validIds.length < allIds.length) throw new BadRequestException({ code: 'INVALID_MEMBERS', message: '部分成员不在组织中' });
+      if (validIds.length < allIds.length)
+        throw new BadRequestException({ code: "INVALID_MEMBERS", message: "部分成员不在组织中" });
 
       const conv = await tx.conversation.create({
         data: {
           organizationId: org.organizationId,
-          type: 'GROUP',
+          type: "GROUP",
           title: dto.title,
           createdById: me.id,
           members: {
@@ -192,8 +216,8 @@ export class ImController {
               data: allIds.map((uid) => ({
                 organizationId: org.organizationId,
                 userId: uid,
-                role: uid === me.id ? 'OWNER' : ('MEMBER' as const),
-                status: 'ACTIVE' as const,
+                role: uid === me.id ? "OWNER" : ("MEMBER" as const),
+                status: "ACTIVE" as const,
               })),
             },
           },
@@ -203,21 +227,21 @@ export class ImController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: 'IM',
+        title: "IM",
         businessType: BusinessType.INSERT,
-        action: 'im:group:create',
-        resourceType: 'Conversation',
+        action: "im:group:create",
+        resourceType: "Conversation",
         resourceId: conv.id,
-        after: { type: 'GROUP', title: dto.title, memberIds: allIds },
+        after: { type: "GROUP", title: dto.title, memberIds: allIds },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
 
-      this.realtime.emitToUsers(allIds, 'im:conversation:updated', {
+      this.realtime.emitToUsers(allIds, "im:conversation:updated", {
         conversationId: conv.id,
         lastMessageAt: conv.createdAt,
-        lastMessagePreview: '创建了群聊',
+        lastMessagePreview: "创建了群聊",
       });
 
       return { id: conv.id };
@@ -225,36 +249,40 @@ export class ImController {
   }
 
   /** 会话详情（含成员列表） */
-  @Get(':id')
+  @Get(":id")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:view')
-  async detail(@Param('id') id: string, @CurrentOrg() org: OrgContext, @CurrentUser() me: { id: string }) {
+  @RequirePermissions("im:view")
+  async detail(
+    @Param("id") id: string,
+    @CurrentOrg() org: OrgContext,
+    @CurrentUser() me: { id: string },
+  ) {
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const myMs = await tx.conversationMember.findFirst({
-        where: { conversationId: id, userId: me.id, status: 'ACTIVE' },
+        where: { conversationId: id, userId: me.id, status: "ACTIVE" },
       });
-      if (!myMs) throw new ForbiddenException({ code: 'NOT_MEMBER', message: '不是该会话成员' });
+      if (!myMs) throw new ForbiddenException({ code: "NOT_MEMBER", message: "不是该会话成员" });
 
       const conv = await tx.conversation.findFirst({
         where: { id, organizationId: org.organizationId },
         include: {
           members: {
-            where: { status: 'ACTIVE' },
+            where: { status: "ACTIVE" },
             select: { userId: true, role: true, user: { select: { name: true, avatarUrl: true } } },
           },
         },
       });
-      if (!conv) throw new NotFoundException({ code: 'NOT_FOUND', message: '会话不存在' });
+      if (!conv) throw new NotFoundException({ code: "NOT_FOUND", message: "会话不存在" });
       return conv;
     });
   }
 
   /** 加成员（仅群聊） */
-  @Post(':id/members')
+  @Post(":id/members")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:use')
+  @RequirePermissions("im:use")
   async addMembers(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Body() dto: AddMembersDto,
@@ -262,15 +290,22 @@ export class ImController {
   ) {
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const myMs = await tx.conversationMember.findFirst({
-        where: { conversationId: id, userId: me.id, status: 'ACTIVE' },
+        where: { conversationId: id, userId: me.id, status: "ACTIVE" },
       });
-      if (!myMs) throw new ForbiddenException({ code: 'NOT_MEMBER', message: '不是该会话成员' });
-      const conv = await tx.conversation.findFirst({ where: { id, organizationId: org.organizationId } });
-      if (!conv) throw new NotFoundException({ code: 'NOT_FOUND', message: '会话不存在' });
-      if (conv.type === 'DIRECT') throw new BadRequestException({ code: 'DIRECT_NO_ADD', message: '私聊不能加人' });
+      if (!myMs) throw new ForbiddenException({ code: "NOT_MEMBER", message: "不是该会话成员" });
+      const conv = await tx.conversation.findFirst({
+        where: { id, organizationId: org.organizationId },
+      });
+      if (!conv) throw new NotFoundException({ code: "NOT_FOUND", message: "会话不存在" });
+      if (conv.type === "DIRECT")
+        throw new BadRequestException({ code: "DIRECT_NO_ADD", message: "私聊不能加人" });
 
       const validMembers = await tx.membership.findMany({
-        where: { organizationId: org.organizationId, userId: { in: dto.userIds }, status: 'ACTIVE' },
+        where: {
+          organizationId: org.organizationId,
+          userId: { in: dto.userIds },
+          status: "ACTIVE",
+        },
         select: { userId: true },
       });
       const existing = await tx.conversationMember.findMany({
@@ -281,39 +316,46 @@ export class ImController {
       for (const m of validMembers) {
         const ex = existing.find((e) => e.userId === m.userId);
         if (ex) {
-          if (ex.status === 'LEFT') await tx.conversationMember.updateMany({
-            where: { conversationId: id, userId: m.userId },
-            data: { status: 'ACTIVE', role: 'MEMBER' },
-          });
+          if (ex.status === "LEFT")
+            await tx.conversationMember.updateMany({
+              where: { conversationId: id, userId: m.userId },
+              data: { status: "ACTIVE", role: "MEMBER" },
+            });
         } else {
           await tx.conversationMember.create({
-            data: { organizationId: org.organizationId, conversationId: id, userId: m.userId, role: 'MEMBER', status: 'ACTIVE' },
+            data: {
+              organizationId: org.organizationId,
+              conversationId: id,
+              userId: m.userId,
+              role: "MEMBER",
+              status: "ACTIVE",
+            },
           });
         }
       }
 
       const allMembers = await tx.conversationMember.findMany({
-        where: { conversationId: id, status: 'ACTIVE' },
+        where: { conversationId: id, status: "ACTIVE" },
         select: { userId: true },
       });
       this.realtime.emitToUsers(
         allMembers.map((m) => m.userId),
-        'im:member:joined',
+        "im:member:joined",
         { conversationId: id, userIds: validMembers.map((m) => m.userId) },
       );
 
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: 'IM',
+        title: "IM",
         businessType: BusinessType.INSERT,
-        action: 'im:member:add',
-        resourceType: 'Conversation',
+        action: "im:member:add",
+        resourceType: "Conversation",
         resourceId: id,
         after: { addedUserIds: validMembers.map((m) => m.userId) },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
 
       return { ok: true };
@@ -321,54 +363,57 @@ export class ImController {
   }
 
   /** 移除成员或自己退出（仅群聊） */
-  @Delete(':id/members/:userId')
+  @Delete(":id/members/:userId")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:use')
+  @RequirePermissions("im:use")
   async removeMember(
-    @Param('id') id: string,
-    @Param('userId') userId: string,
+    @Param("id") id: string,
+    @Param("userId") userId: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
   ) {
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const myMs = await tx.conversationMember.findFirst({
-        where: { conversationId: id, userId: me.id, status: 'ACTIVE' },
+        where: { conversationId: id, userId: me.id, status: "ACTIVE" },
       });
-      if (!myMs) throw new ForbiddenException({ code: 'NOT_MEMBER', message: '不是该会话成员' });
-      const conv = await tx.conversation.findFirst({ where: { id, organizationId: org.organizationId } });
-      if (!conv) throw new NotFoundException({ code: 'NOT_FOUND', message: '会话不存在' });
-      if (conv.type === 'DIRECT') throw new BadRequestException({ code: 'DIRECT_NO_REMOVE', message: '私聊不能移除成员' });
+      if (!myMs) throw new ForbiddenException({ code: "NOT_MEMBER", message: "不是该会话成员" });
+      const conv = await tx.conversation.findFirst({
+        where: { id, organizationId: org.organizationId },
+      });
+      if (!conv) throw new NotFoundException({ code: "NOT_FOUND", message: "会话不存在" });
+      if (conv.type === "DIRECT")
+        throw new BadRequestException({ code: "DIRECT_NO_REMOVE", message: "私聊不能移除成员" });
       // 只能自己退出，或 OWNER 移除他人
-      if (userId !== me.id && myMs.role !== 'OWNER') throw new ForbiddenException({ code: 'NO_PERMISSION', message: '无权移除该成员' });
+      if (userId !== me.id && myMs.role !== "OWNER")
+        throw new ForbiddenException({ code: "NO_PERMISSION", message: "无权移除该成员" });
 
       await tx.conversationMember.updateMany({
         where: { conversationId: id, userId },
-        data: { status: 'LEFT' },
+        data: { status: "LEFT" },
       });
 
       const remaining = await tx.conversationMember.findMany({
-        where: { conversationId: id, status: 'ACTIVE' },
+        where: { conversationId: id, status: "ACTIVE" },
         select: { userId: true },
       });
-      this.realtime.emitToUsers(
-        remaining.map((m) => m.userId).concat(userId),
-        'im:member:left',
-        { conversationId: id, userId },
-      );
+      this.realtime.emitToUsers(remaining.map((m) => m.userId).concat(userId), "im:member:left", {
+        conversationId: id,
+        userId,
+      });
 
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: 'IM',
+        title: "IM",
         businessType: BusinessType.DELETE,
-        action: 'im:member:remove',
-        resourceType: 'Conversation',
+        action: "im:member:remove",
+        resourceType: "Conversation",
         resourceId: id,
         after: { removedUserId: userId },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'DELETE',
+        requestMethod: "DELETE",
       });
 
       return { ok: true };
@@ -376,66 +421,130 @@ export class ImController {
   }
 
   /** 标记已读 */
-  @Post(':id/read')
+  @Post(":id/read")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:use')
+  @RequirePermissions("im:use")
   async markRead(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Body() dto: MarkReadDto,
   ) {
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
-      await tx.conversationMember.updateMany({
-        where: { conversationId: id, userId: me.id, status: 'ACTIVE' },
-        data: { lastReadMessageId: dto.lastReadMessageId },
+      const myMs = await tx.conversationMember.findFirst({
+        where: { conversationId: id, userId: me.id, status: "ACTIVE" },
+        select: { lastReadMessageId: true },
       });
-      return { ok: true };
+      if (!myMs) throw new ForbiddenException({ code: "NOT_MEMBER", message: "不是该会话成员" });
+      const message = await tx.message.findFirst({
+        where: { id: dto.lastReadMessageId, conversationId: id, organizationId: org.organizationId },
+        select: { id: true, createdAt: true },
+      });
+      if (!message) throw new NotFoundException({ code: "MESSAGE_NOT_FOUND", message: "消息不存在" });
+      if (myMs.lastReadMessageId) {
+        const current = await tx.message.findFirst({
+          where: { id: myMs.lastReadMessageId, conversationId: id },
+          select: { createdAt: true },
+        });
+        if (current && current.createdAt > message.createdAt)
+          return { ok: true, lastReadMessageId: myMs.lastReadMessageId };
+      }
+      await tx.conversationMember.updateMany({
+        where: { conversationId: id, userId: me.id, status: "ACTIVE" },
+        data: { lastReadMessageId: message.id },
+      });
+      const members = await tx.conversationMember.findMany({
+        where: { conversationId: id, status: "ACTIVE" },
+        select: { userId: true },
+      });
+      this.realtime.emitToUsers(
+        members.map((member) => member.userId),
+        "im:read",
+        {
+          organizationId: org.organizationId,
+          conversationId: id,
+          userId: me.id,
+          lastReadMessageId: message.id,
+          readAt: message.createdAt.toISOString(),
+        },
+      );
+      return { ok: true, lastReadMessageId: message.id };
     });
   }
 
   /* ==================== 消息 ==================== */
 
   /** 历史消息（倒序分页） */
-  @Get(':id/messages')
+  @Get(":id/messages")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:view')
+  @RequirePermissions("im:view")
   async messages(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
-    @Query('beforeId') beforeId?: string,
-    @Query('limit') limit?: string,
+    @Query("beforeId") beforeId?: string,
+    @Query("limit") limit?: string,
   ) {
-    const take = Math.min(parseInt(limit ?? '50', 10) || 50, 100);
+    const take = Math.min(parseInt(limit ?? "50", 10) || 50, 100);
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const myMs = await tx.conversationMember.findFirst({
-        where: { conversationId: id, userId: me.id, status: 'ACTIVE' },
+        where: { conversationId: id, userId: me.id, status: "ACTIVE" },
       });
-      if (!myMs) throw new ForbiddenException({ code: 'NOT_MEMBER', message: '不是该会话成员' });
+      if (!myMs) throw new ForbiddenException({ code: "NOT_MEMBER", message: "不是该会话成员" });
 
       const messages = await tx.message.findMany({
         where: {
           conversationId: id,
+          organizationId: org.organizationId,
           ...(beforeId ? { id: { lt: beforeId } } : {}),
         },
-        include: { sender: { select: { id: true, name: true, avatarUrl: true } }, attachment: true },
-        orderBy: { createdAt: 'desc' },
+        include: {
+          sender: { select: { id: true, name: true, avatarUrl: true } },
+          attachment: true,
+        },
+        orderBy: { createdAt: "desc" },
         take,
+      });
+      const members = await tx.conversationMember.findMany({
+        where: { conversationId: id, organizationId: org.organizationId, status: "ACTIVE" },
+        select: { userId: true, lastReadMessageId: true },
+      });
+      const readIds = members.flatMap((member) =>
+        member.lastReadMessageId ? [member.lastReadMessageId] : [],
+      );
+      const readMessages = readIds.length
+        ? await tx.message.findMany({
+            where: {
+              id: { in: readIds },
+              conversationId: id,
+              organizationId: org.organizationId,
+            },
+            select: { id: true, createdAt: true },
+          })
+        : [];
+      const readTimes = new Map(readMessages.map((message) => [message.id, message.createdAt]));
+      const receipts = members.flatMap((member) => {
+        const readAt = member.lastReadMessageId
+          ? readTimes.get(member.lastReadMessageId)
+          : undefined;
+        return readAt ? [{ userId: member.userId, readAt }] : [];
       });
       return messages.reverse().map((m) => ({
         ...m,
+        readBy: receipts
+          .filter((receipt) => receipt.userId !== m.senderId && receipt.readAt >= m.createdAt)
+          .map((receipt) => receipt.userId),
         attachment: m.attachment ? { ...m.attachment, size: m.attachment.size.toString() } : null,
       }));
     });
   }
 
   /** 发送消息 */
-  @Post(':id/messages')
+  @Post(":id/messages")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:use')
+  @RequirePermissions("im:use")
   async sendMessage(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string; name: string },
     @Body() dto: SendMessageDto,
@@ -443,25 +552,47 @@ export class ImController {
   ) {
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const myMs = await tx.conversationMember.findFirst({
-        where: { conversationId: id, userId: me.id, status: 'ACTIVE' },
+        where: { conversationId: id, userId: me.id, status: "ACTIVE" },
       });
-      if (!myMs) throw new ForbiddenException({ code: 'NOT_MEMBER', message: '不是该会话成员' });
+      if (!myMs) throw new ForbiddenException({ code: "NOT_MEMBER", message: "不是该会话成员" });
 
-      if(dto.requestId){
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${org.organizationId+':'+dto.requestId},0))`;
-        const existing=await tx.message.findFirst({where:{id:dto.requestId,organizationId:org.organizationId},include:{attachment:true}});
-        if(existing){
-          if(existing.conversationId!==id||existing.senderId!==me.id||existing.content!==dto.content||existing.type!==dto.type||existing.attachmentId!==(dto.attachmentId||null))throw new BadRequestException('发送编号已绑定不同消息');
-          return {...existing,attachment:existing.attachment?{...existing.attachment,size:existing.attachment.size.toString()}:null};
+      if (dto.requestId) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${org.organizationId + ":" + dto.requestId},0))`;
+        const existing = await tx.message.findFirst({
+          where: { id: dto.requestId, organizationId: org.organizationId },
+          include: { attachment: true },
+        });
+        if (existing) {
+          if (
+            existing.conversationId !== id ||
+            existing.senderId !== me.id ||
+            existing.content !== dto.content ||
+            existing.type !== dto.type ||
+            existing.attachmentId !== (dto.attachmentId || null)
+          )
+            throw new BadRequestException("发送编号已绑定不同消息");
+          return {
+            ...existing,
+            attachment: existing.attachment
+              ? { ...existing.attachment, size: existing.attachment.size.toString() }
+              : null,
+          };
         }
       }
-      if(dto.attachmentId){
-        const attachment=await tx.messageAttachment.findFirst({where:{id:dto.attachmentId,organizationId:org.organizationId,conversationId:id,uploaderId:me.id}});
-        if(!attachment)throw new NotFoundException('附件不存在或不属于当前会话/发送人');
+      if (dto.attachmentId) {
+        const attachment = await tx.messageAttachment.findFirst({
+          where: {
+            id: dto.attachmentId,
+            organizationId: org.organizationId,
+            conversationId: id,
+            uploaderId: me.id,
+          },
+        });
+        if (!attachment) throw new NotFoundException("附件不存在或不属于当前会话/发送人");
       }
       const msg = await tx.message.create({
         data: {
-          ...(dto.requestId?{id:dto.requestId}:{}),
+          ...(dto.requestId ? { id: dto.requestId } : {}),
           organizationId: org.organizationId,
           conversationId: id,
           senderId: me.id,
@@ -480,19 +611,23 @@ export class ImController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: 'IM',
+        title: "IM",
         businessType: BusinessType.INSERT,
-        action: 'im:message:send',
-        resourceType: 'Message',
+        action: "im:message:send",
+        resourceType: "Message",
         resourceId: msg.id,
-        after: { type: dto.type, characters: dto.content.length, attachmentId:dto.attachmentId||null },
+        after: {
+          type: dto.type,
+          characters: dto.content.length,
+          attachmentId: dto.attachmentId || null,
+        },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
 
       const members = await tx.conversationMember.findMany({
-        where: { conversationId: id, status: 'ACTIVE' },
+        where: { conversationId: id, status: "ACTIVE" },
         select: { userId: true },
       });
 
@@ -504,11 +639,22 @@ export class ImController {
           senderName: me.name,
           type: dto.type,
           content: dto.content,
-          attachment: msg.attachment ? { id: msg.attachment.id, name: msg.attachment.name, mimeType: msg.attachment.mimeType, size: msg.attachment.size.toString() } : null,
+          attachment: msg.attachment
+            ? {
+                id: msg.attachment.id,
+                name: msg.attachment.name,
+                mimeType: msg.attachment.mimeType,
+                size: msg.attachment.size.toString(),
+              }
+            : null,
           createdAt: msg.createdAt,
         },
       };
-      this.realtime.emitToUsers(members.map((m) => m.userId), 'im:message:new', payload);
+      this.realtime.emitToUsers(
+        members.map((m) => m.userId),
+        "im:message:new",
+        payload,
+      );
 
       return payload.message;
     });
@@ -517,27 +663,28 @@ export class ImController {
   /* ==================== 附件 ==================== */
 
   /** 上传附件到会话 */
-  @Post(':id/attachments')
+  @Post(":id/attachments")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:attachment:upload')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @RequirePermissions("im:attachment:upload")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES } }))
   async uploadAttachment(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @UploadedFile() file: Express.Multer.File,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
   ) {
-    if (!file) throw new BadRequestException({ code: 'FILE_REQUIRED', message: '缺少上传文件' });
-    if(file.mimetype==='audio/wav'||/\.wav$/i.test(file.originalname)){
-      wavInfo(file.buffer);file.mimetype='audio/wav';
+    if (!file) throw new BadRequestException({ code: "FILE_REQUIRED", message: "缺少上传文件" });
+    if (file.mimetype === "audio/wav" || /\.wav$/i.test(file.originalname)) {
+      wavInfo(file.buffer);
+      file.mimetype = "audio/wav";
     }
 
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const myMs = await tx.conversationMember.findFirst({
-        where: { conversationId: id, userId: me.id, status: 'ACTIVE' },
+        where: { conversationId: id, userId: me.id, status: "ACTIVE" },
       });
-      if (!myMs) throw new ForbiddenException({ code: 'NOT_MEMBER', message: '不是该会话成员' });
+      if (!myMs) throw new ForbiddenException({ code: "NOT_MEMBER", message: "不是该会话成员" });
 
       const objectKey = `${org.organizationId}/chat/${id}/${nanoid(16)}`;
       const absPath = path.join(UPLOAD_ROOT, objectKey);
@@ -552,38 +699,43 @@ export class ImController {
           name: file.originalname,
           objectKey,
           size: BigInt(file.size),
-          mimeType: file.mimetype || 'application/octet-stream',
+          mimeType: file.mimetype || "application/octet-stream",
         },
       });
 
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: 'IM',
+        title: "IM",
         businessType: BusinessType.INSERT,
-        action: 'im:attachment:upload',
-        resourceType: 'MessageAttachment',
+        action: "im:attachment:upload",
+        resourceType: "MessageAttachment",
         resourceId: saved.id,
         after: { name: saved.name, size: saved.size.toString() },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
 
-      return { id: saved.id, name: saved.name, size: saved.size.toString(), mimeType: saved.mimeType };
+      return {
+        id: saved.id,
+        name: saved.name,
+        size: saved.size.toString(),
+        mimeType: saved.mimeType,
+      };
     });
   }
 }
 
-@Controller('messages/attachments')
+@Controller("messages/attachments")
 export class MessageAttachmentController {
   constructor(private readonly prisma: PrismaService) {}
 
-  @Get(':id/download')
+  @Get(":id/download")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('im:view')
+  @RequirePermissions("im:view")
   async download(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Res() res: Response,
@@ -592,18 +744,18 @@ export class MessageAttachmentController {
       const att = await tx.messageAttachment.findFirst({
         where: { id, organizationId: org.organizationId },
       });
-      if (!att) throw new NotFoundException({ code: 'NOT_FOUND', message: '附件不存在' });
+      if (!att) throw new NotFoundException({ code: "NOT_FOUND", message: "附件不存在" });
 
       const myMs = await tx.conversationMember.findFirst({
-        where: { conversationId: att.conversationId, userId: me.id, status: 'ACTIVE' },
+        where: { conversationId: att.conversationId, userId: me.id, status: "ACTIVE" },
       });
-      if (!myMs) throw new ForbiddenException({ code: 'NOT_MEMBER', message: '无权下载' });
+      if (!myMs) throw new ForbiddenException({ code: "NOT_MEMBER", message: "无权下载" });
 
       const absPath = path.join(UPLOAD_ROOT, att.objectKey);
       const stat = statSync(absPath);
-      res.setHeader('Content-Length', stat.size);
-      res.setHeader('Content-Type', att.mimeType);
-      res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(att.name)}"`);
+      res.setHeader("Content-Length", stat.size);
+      res.setHeader("Content-Type", att.mimeType);
+      res.setHeader("Content-Disposition", `inline; filename="${encodeURIComponent(att.name)}"`);
       createReadStream(absPath).pipe(res);
     });
   }

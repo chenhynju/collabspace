@@ -1,21 +1,21 @@
-import { Controller, Get, HttpCode, HttpStatus } from '@nestjs/common';
-import { Public } from '../../common/decorators/public.decorator';
-import { HealthService, HealthStatus } from './health.service';
+import { Controller, Get, HttpCode, HttpStatus } from "@nestjs/common";
+import { Public } from "../../common/decorators/public.decorator";
+import { HealthService, HealthStatus } from "./health.service";
 
-@Controller('health')
+@Controller("health")
 export class HealthController {
   constructor(private readonly health: HealthService) {}
 
   /** 存活探针：进程存活即 200 */
-  @Get('live')
+  @Get("live")
   @Public()
   @HttpCode(HttpStatus.OK)
   live() {
-    return { status: 'alive' };
+    return { status: "alive" };
   }
 
   /** 就绪探针：DB/Redis 可达才 200，否则 503（供 ALB/Nginx 摘流） */
-  @Get('ready')
+  @Get("ready")
   @Public()
   async ready(): Promise<HealthStatus> {
     return this.health.check();

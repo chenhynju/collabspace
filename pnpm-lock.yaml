@@ -340,6 +340,9 @@ importers:
       '@collabspace/protocol':
         specifier: workspace:*
         version: link:../collab-protocol
+      '@xmldom/xmldom':
+        specifier: 0.8.15
+        version: 0.8.15
       fflate:
         specifier: 0.8.2
         version: 0.8.2

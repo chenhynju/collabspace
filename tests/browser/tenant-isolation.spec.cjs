@@ -47,10 +47,7 @@ test("two tenants reject foreign document HTTP access and forged WebSocket ident
       expect([403, 404]).toContain(r.status());
       expect(await r.text()).not.toContain(doc.title);
     }
-    const ticket = await request.post(
-      `${api}/documents/${doc.id}/session-ticket`,
-      { headers: h },
-    );
+    const ticket = await request.post(`${api}/documents/${doc.id}/session-ticket`, { headers: h });
     expect([403, 404]).toContain(ticket.status());
   }
   const forgedHeader = await request.get(`${api}/documents/${doc.id}`, {
@@ -74,40 +71,38 @@ test("two tenants reject foreign document HTTP access and forged WebSocket ident
   const url = ticket.wsUrl || config.COLLAB_WS_URL;
   await page.goto(config.WEB_URL + "/login");
   async function first(frame) {
-    return page.evaluate(({url,frame}) => new Promise((resolve, reject) => {
-      const ws = new WebSocket(url);
-      const timer = setTimeout(() => {
-        ws.close();
-        reject(Error("WebSocket auth timeout"));
-      }, 15000);
-      ws.onopen = () => ws.send(JSON.stringify(frame));
-      ws.onerror = () => {
-        clearTimeout(timer);
-        reject(Error("Browser WebSocket connection failed"));
-      };
-      ws.onclose = () => {
-        clearTimeout(timer);
-        reject(Error("WebSocket closed before authentication response"));
-      };
-      ws.onmessage = ({data}) => {
-        clearTimeout(timer);
-        ws.close();
-        resolve(JSON.parse(data));
-      };
-    }),{url,frame});
+    return page.evaluate(
+      ({ url, frame }) =>
+        new Promise((resolve, reject) => {
+          const ws = new WebSocket(url);
+          const timer = setTimeout(() => {
+            ws.close();
+            reject(Error("WebSocket auth timeout"));
+          }, 15000);
+          ws.onopen = () => ws.send(JSON.stringify(frame));
+          ws.onerror = () => {
+            clearTimeout(timer);
+            reject(Error("Browser WebSocket connection failed"));
+          };
+          ws.onclose = () => {
+            clearTimeout(timer);
+            reject(Error("WebSocket closed before authentication response"));
+          };
+          ws.onmessage = ({ data }) => {
+            clearTimeout(timer);
+            ws.close();
+            resolve(JSON.parse(data));
+          };
+        }),
+      { url, frame },
+    );
   }
-  for (const mutation of [
-    { org: otherOrg },
-    { user: other.id },
-    { docId: randomUUID() },
-  ]) {
+  for (const mutation of [{ org: otherOrg }, { user: other.id }, { docId: randomUUID() }]) {
     const r = await first({ ...legitimate, ...mutation });
     expect(r.type).toBe("error");
     expect(r).not.toHaveProperty("update");
   }
   expect((await first(legitimate)).type).toBe("authenticated");
   expect((await first(legitimate)).type).toBe("error"); // ticket is single-use
-  expect(
-    (await request.get(`${api}/documents/${doc.id}`, { headers })).ok(),
-  ).toBeTruthy();
+  expect((await request.get(`${api}/documents/${doc.id}`, { headers })).ok()).toBeTruthy();
 });

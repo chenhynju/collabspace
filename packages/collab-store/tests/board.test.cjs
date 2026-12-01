@@ -24,11 +24,7 @@ test("whiteboard concurrent properties converge; delete beats offline edits; und
     trackedOrigins: new Set([local]),
   });
   a.transact(
-    () =>
-      a
-        .getMap("shapes")
-        .get(id)
-        .set("geometry", { x: 100, y: 90, w: 200, h: 150 }),
+    () => a.getMap("shapes").get(id).set("geometry", { x: 100, y: 90, w: 200, h: 150 }),
     local,
   );
   b.getMap("shapes").get(id).set("text", "Remote text");
@@ -42,10 +38,7 @@ test("whiteboard concurrent properties converge; delete beats offline edits; und
   assert.equal(a.getMap("shapes").get(id).get("text"), "Remote text");
   assert.equal(a.getMap("shapes").get(id).get("geometry").x, 20);
   const fresh = materialize(copyContent(Y.encodeStateAsUpdate(b), "BOARD"));
-  assert.deepEqual(
-    fresh.getMap("shapes").toJSON(),
-    b.getMap("shapes").toJSON(),
-  );
+  assert.deepEqual(fresh.getMap("shapes").toJSON(), b.getMap("shapes").toJSON());
   assert.notDeepEqual(Y.encodeStateVector(fresh), Y.encodeStateVector(b));
   a.getMap("shapes").delete(id);
   b.getMap("shapes").get(id).set("text", "Offline edit");
@@ -72,15 +65,9 @@ test("whiteboard payload and presence reject unbounded values", () => {
       [id]: { ...valid, geometry: { ...valid.geometry, x: Infinity } },
     }),
   );
+  assert.throws(() => validateBoard({ [id]: { ...valid, text: "x".repeat(2001) } }));
   assert.throws(() =>
-    validateBoard({ [id]: { ...valid, text: "x".repeat(2001) } }),
-  );
-  assert.throws(() =>
-    validateBoard(
-      Object.fromEntries(
-        Array.from({ length: 501 }, () => [randomUUID(), valid]),
-      ),
-    ),
+    validateBoard(Object.fromEntries(Array.from({ length: 501 }, () => [randomUUID(), valid]))),
   );
   assert.throws(() =>
     frame.parse({

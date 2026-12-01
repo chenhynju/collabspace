@@ -60,17 +60,15 @@ test("lost durable ACK reconnects with the same update ID and never duplicates t
   const page = await context.newPage();
   try {
     await page.goto(path);
-    await expect(
-      page.getByText("已保存到服务器", { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText("已保存到服务器", { exact: false })).toBeVisible();
     enabled = true;
     await page
       .getByRole("textbox", { name: "协作文档正文" })
       .fill("ACK replay remains one committed edit");
     await expect.poll(() => droppedId).not.toBeNull();
-    await expect(
-      page.getByText("已保存到服务器", { exact: false }),
-    ).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText("已保存到服务器", { exact: false })).toBeVisible({
+      timeout: 30000,
+    });
     await expect.poll(() => replaySeq).toBe(droppedSeq);
     if (config.DATABASE_ADMIN_URL) {
       const pool = new Pool({ connectionString: config.DATABASE_ADMIN_URL });
@@ -85,9 +83,9 @@ test("lost durable ACK reconnects with the same update ID and never duplicates t
       }
     }
     await page.reload();
-    await expect(
-      page.getByRole("textbox", { name: "协作文档正文" }),
-    ).toHaveText("ACK replay remains one committed edit");
+    await expect(page.getByRole("textbox", { name: "协作文档正文" })).toHaveText(
+      "ACK replay remains one committed edit",
+    );
   } finally {
     await context.close();
   }
@@ -103,51 +101,48 @@ test("offline keystrokes survive closing the page and replay after reconnect wit
   const pendingText = "offline-" + "abcdefghijklmnop".repeat(8);
   try {
     await page.goto(path);
-    await expect(
-      page.getByText("已保存到服务器", { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText("已保存到服务器", { exact: false })).toBeVisible();
     await context.setOffline(true);
     const editor = page.getByRole("textbox", { name: "协作文档正文" });
     await editor.click();
     await page.keyboard.type(pendingText);
-    await expect(
-      page.getByText("已保存到此设备 · 离线", { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText("已保存到此设备 · 离线", { exact: false })).toBeVisible();
     if (seconds) {
       console.log(`Holding disconnected editor for ${seconds}s`);
       await page.waitForTimeout(seconds * 1000);
     }
-    await context.route("**/documents/*/session-ticket", (route) =>
-      route.abort(),
-    );
+    await context.route("**/documents/*/session-ticket", (route) => route.abort());
     await page.close();
     await context.setOffline(false);
     page = await context.newPage();
     await page.goto(path);
-    await expect(
-      page.getByRole("textbox", { name: "协作文档正文" }),
-    ).toContainText(pendingText);
+    await expect(page.getByRole("textbox", { name: "协作文档正文" })).toContainText(pendingText);
     const replayStarted = Date.now();
-    let replayed = 0, acknowledged = 0;
+    let replayed = 0,
+      acknowledged = 0;
     page.on("websocket", (socket) => {
       socket.on("framesent", ({ payload }) => {
-        try { if (JSON.parse(String(payload)).type === "update") replayed++; } catch {}
+        try {
+          if (JSON.parse(String(payload)).type === "update") replayed++;
+        } catch {}
       });
       socket.on("framereceived", ({ payload }) => {
-        try { if (JSON.parse(String(payload)).type === "ack") acknowledged++; } catch {}
+        try {
+          if (JSON.parse(String(payload)).type === "ack") acknowledged++;
+        } catch {}
       });
     });
     await context.unroute("**/documents/*/session-ticket");
-    await expect(
-      page.getByText("已保存到服务器", { exact: false }),
-    ).toBeVisible({ timeout: pendingText.length * 2000 + 30000 });
-    console.log(JSON.stringify({ offlineReplayMs: Date.now() - replayStarted, replayed, acknowledged }));
+    await expect(page.getByText("已保存到服务器", { exact: false })).toBeVisible({
+      timeout: pendingText.length * 2000 + 30000,
+    });
+    console.log(
+      JSON.stringify({ offlineReplayMs: Date.now() - replayStarted, replayed, acknowledged }),
+    );
     expect(replayed).toBeGreaterThan(0);
     expect(acknowledged).toBe(replayed);
     await page.reload();
-    await expect(
-      page.getByRole("textbox", { name: "协作文档正文" }),
-    ).toHaveText(pendingText);
+    await expect(page.getByRole("textbox", { name: "协作文档正文" })).toHaveText(pendingText);
   } finally {
     await context.close();
   }

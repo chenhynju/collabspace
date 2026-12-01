@@ -10,23 +10,17 @@ import {
   UseGuards,
   Req,
   NotFoundException,
-} from '@nestjs/common';
-import { Request } from 'express';
-import {
-  IsString,
-  MinLength,
-  MaxLength,
-  IsOptional,
-  IsEnum,
-} from 'class-validator';
-import { CommonStatus, NoticeType } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AuditService, BusinessType } from '../audit/audit.service';
+} from "@nestjs/common";
+import { Request } from "express";
+import { IsString, MinLength, MaxLength, IsOptional, IsEnum } from "class-validator";
+import { CommonStatus, NoticeType } from "@prisma/client";
+import { PrismaService } from "../../prisma/prisma.service";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { RequirePermissions } from "../../common/decorators/permissions.decorator";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { AuditService, BusinessType } from "../audit/audit.service";
 
 class NoticeDto {
   @IsString()
@@ -51,7 +45,7 @@ class NoticeDto {
  * 通知公告（组织隔离）：组织内向全体成员发布通知/公告。
  * 列表附加 readByMe；未读数供顶栏角标；标记已读幂等。
  */
-@Controller('notices')
+@Controller("notices")
 @UseGuards(OrgContextGuard, PermissionsGuard)
 export class NoticesController {
   constructor(
@@ -63,8 +57,8 @@ export class NoticesController {
   list(
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
-    @Query('title') title?: string,
-    @Query('type') type?: NoticeType,
+    @Query("title") title?: string,
+    @Query("type") type?: NoticeType,
   ) {
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const notices = await tx.notice.findMany({
@@ -73,7 +67,7 @@ export class NoticesController {
           ...(title ? { title: { contains: title } } : {}),
           ...(type ? { type } : {}),
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
       });
       const reads = await tx.noticeRead.findMany({
         where: { userId: me.id, noticeId: { in: notices.map((n) => n.id) } },
@@ -84,11 +78,8 @@ export class NoticesController {
     });
   }
 
-  @Get('unread-count')
-  unreadCount(
-    @CurrentOrg() org: OrgContext,
-    @CurrentUser() me: { id: string },
-  ) {
+  @Get("unread-count")
+  unreadCount(@CurrentOrg() org: OrgContext, @CurrentUser() me: { id: string }) {
     return this.prisma.withOrgUser(org.organizationId, me.id, async (tx) => {
       const read = await tx.noticeRead.findMany({
         where: { userId: me.id },
@@ -106,9 +97,9 @@ export class NoticesController {
     });
   }
 
-  @Get(':id')
+  @Get(":id")
   detail(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
   ) {
@@ -116,14 +107,14 @@ export class NoticesController {
       const notice = await tx.notice.findFirst({
         where: { id, organizationId: org.organizationId },
       });
-      if (!notice) throw new NotFoundException({ code: 'NOT_FOUND', message: '公告不存在' });
+      if (!notice) throw new NotFoundException({ code: "NOT_FOUND", message: "公告不存在" });
       const read = await tx.noticeRead.findFirst({ where: { noticeId: id, userId: me.id } });
       return { ...notice, readByMe: !!read };
     });
   }
 
   @Post()
-  @RequirePermissions('notice:add')
+  @RequirePermissions("notice:add")
   create(
     @Body() dto: NoticeDto,
     @CurrentOrg() org: OrgContext,
@@ -145,24 +136,24 @@ export class NoticesController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '通知公告',
+        title: "通知公告",
         businessType: BusinessType.INSERT,
-        action: 'notice:add',
-        resourceType: 'Notice',
+        action: "notice:add",
+        resourceType: "Notice",
         resourceId: notice.id,
         after: { title: notice.title, type: notice.type },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
       return notice;
     });
   }
 
-  @Patch(':id')
-  @RequirePermissions('notice:edit')
+  @Patch(":id")
+  @RequirePermissions("notice:edit")
   update(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Body() dto: Partial<NoticeDto>,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
@@ -172,7 +163,7 @@ export class NoticesController {
       const existing = await tx.notice.findFirst({
         where: { id, organizationId: org.organizationId },
       });
-      if (!existing) throw new NotFoundException({ code: 'NOT_FOUND', message: '公告不存在' });
+      if (!existing) throw new NotFoundException({ code: "NOT_FOUND", message: "公告不存在" });
 
       const notice = await tx.notice.update({
         where: { id },
@@ -186,25 +177,25 @@ export class NoticesController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '通知公告',
+        title: "通知公告",
         businessType: BusinessType.UPDATE,
-        action: 'notice:edit',
-        resourceType: 'Notice',
+        action: "notice:edit",
+        resourceType: "Notice",
         resourceId: id,
         before: { title: existing.title },
         after: { title: notice.title },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'PATCH',
+        requestMethod: "PATCH",
       });
       return notice;
     });
   }
 
-  @Delete(':id')
-  @RequirePermissions('notice:remove')
+  @Delete(":id")
+  @RequirePermissions("notice:remove")
   remove(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
@@ -214,23 +205,23 @@ export class NoticesController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '通知公告',
+        title: "通知公告",
         businessType: BusinessType.DELETE,
-        action: 'notice:remove',
-        resourceType: 'Notice',
+        action: "notice:remove",
+        resourceType: "Notice",
         resourceId: id,
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'DELETE',
+        requestMethod: "DELETE",
       });
       return { deleted: true, id };
     });
   }
 
   /** 标记已读（幂等） */
-  @Post(':id/read')
+  @Post(":id/read")
   markRead(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
   ) {
@@ -239,7 +230,7 @@ export class NoticesController {
         where: { id, organizationId: org.organizationId },
         select: { id: true },
       });
-      if (!notice) throw new NotFoundException({ code: 'NOT_FOUND', message: '公告不存在' });
+      if (!notice) throw new NotFoundException({ code: "NOT_FOUND", message: "公告不存在" });
       const existing = await tx.noticeRead.findFirst({ where: { noticeId: id, userId: me.id } });
       if (!existing) await tx.noticeRead.create({ data: { noticeId: id, userId: me.id } });
       return { ok: true };

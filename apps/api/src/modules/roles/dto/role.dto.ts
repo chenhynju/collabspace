@@ -8,9 +8,9 @@ import {
   IsInt,
   Min,
   Max,
-} from 'class-validator';
+} from "class-validator";
 
-const DATA_SCOPES = ['ALL', 'CUSTOM', 'DEPT', 'DEPT_AND_CHILD', 'SELF'];
+const DATA_SCOPES = ["ALL", "CUSTOM", "DEPT", "DEPT_AND_CHILD", "SELF"];
 
 export class CreateRoleDto {
   @IsString()
@@ -51,7 +51,7 @@ export class UpdateRoleDto {
   dataScope?: string;
 
   @IsOptional()
-  @IsIn(['NORMAL', 'DISABLED'])
+  @IsIn(["NORMAL", "DISABLED"])
   status?: string;
 
   @IsOptional()

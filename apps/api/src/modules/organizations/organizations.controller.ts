@@ -1,26 +1,15 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Body,
-  UseGuards,
-  Req,
-} from '@nestjs/common';
-import { Request } from 'express';
-import { nanoid } from 'nanoid';
-import { PrismaService } from '../../prisma/prisma.service';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { ProvisioningService } from '../provisioning/provisioning.service';
-import { AuditService, BusinessType } from '../audit/audit.service';
-import {
-  CreateOrganizationDto,
-  UpdateOrganizationDto,
-} from './dto/organization.dto';
+import { Controller, Get, Post, Patch, Body, UseGuards, Req } from "@nestjs/common";
+import { Request } from "express";
+import { nanoid } from "nanoid";
+import { PrismaService } from "../../prisma/prisma.service";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { ProvisioningService } from "../provisioning/provisioning.service";
+import { AuditService, BusinessType } from "../audit/audit.service";
+import { CreateOrganizationDto, UpdateOrganizationDto } from "./dto/organization.dto";
 
-@Controller('organizations')
+@Controller("organizations")
 export class OrganizationsController {
   constructor(
     private readonly prisma: PrismaService,
@@ -29,7 +18,7 @@ export class OrganizationsController {
   ) {}
 
   /** 当前组织详情（含套餐与成员数） */
-  @Get('current')
+  @Get("current")
   @UseGuards(OrgContextGuard)
   current(@CurrentOrg() org: OrgContext) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
@@ -66,26 +55,26 @@ export class OrganizationsController {
           organizationId: organization.id,
           userId: user.id,
           deptId: dept.id,
-          status: 'ACTIVE',
+          status: "ACTIVE",
         },
       });
       await tx.membershipRole.create({
-        data: { membershipId: membership.id, roleId: roleMap.get('OWNER')! },
+        data: { membershipId: membership.id, roleId: roleMap.get("OWNER")! },
       });
-      await this.provisioning.applyPlan(tx, organization.id, 'FREE', 1);
+      await this.provisioning.applyPlan(tx, organization.id, "FREE", 1);
 
       await this.audit.record(tx, {
         organizationId: organization.id,
         actorId: user.id,
-        title: '组织管理',
+        title: "组织管理",
         businessType: BusinessType.INSERT,
-        action: 'org:create',
-        resourceType: 'Organization',
+        action: "org:create",
+        resourceType: "Organization",
         resourceId: organization.id,
         after: { name: dto.name },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
 
       return organization;
@@ -115,16 +104,16 @@ export class OrganizationsController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: user.id,
-        title: '组织管理',
+        title: "组织管理",
         businessType: BusinessType.UPDATE,
-        action: 'org:edit',
-        resourceType: 'Organization',
+        action: "org:edit",
+        resourceType: "Organization",
         resourceId: org.organizationId,
         before,
         after: { name: updated.name },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'PATCH',
+        requestMethod: "PATCH",
       });
       return updated;
     });
@@ -134,9 +123,9 @@ export class OrganizationsController {
     return (
       s
         .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '')
-        .slice(0, 32) || 'org'
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "")
+        .slice(0, 32) || "org"
     );
   }
 }

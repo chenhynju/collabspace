@@ -8,26 +8,26 @@ import {
   BadRequestException,
   UnauthorizedException,
   type RawBodyRequest,
-} from '@nestjs/common';
-import { Request } from 'express';
-import { Prisma } from '@prisma/client';
-import { ConfigService } from '@nestjs/config';
-import { createHmac, timingSafeEqual } from 'crypto';
-import { PrismaService } from '../../prisma/prisma.service';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AuditService, BusinessType } from '../audit/audit.service';
-import { SubscribeDto, WebhookDto } from './dto/billing.dto';
-import { Public } from '../../common/decorators/public.decorator';
-import { WebhookIngestService } from './webhook-ingest.service';
-import { BillingLifecycleService } from './billing-lifecycle.service';
-import { RealtimeEventsService } from '../realtime/realtime-events.service';
+} from "@nestjs/common";
+import { Request } from "express";
+import { Prisma } from "@prisma/client";
+import { ConfigService } from "@nestjs/config";
+import { createHmac, timingSafeEqual } from "crypto";
+import { PrismaService } from "../../prisma/prisma.service";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { PlatformAdminGuard } from "../../common/guards/platform-admin.guard";
+import { RequirePermissions } from "../../common/decorators/permissions.decorator";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { AuditService, BusinessType } from "../audit/audit.service";
+import { SubscribeDto, WebhookDto } from "./dto/billing.dto";
+import { Public } from "../../common/decorators/public.decorator";
+import { WebhookIngestService } from "./webhook-ingest.service";
+import { BillingLifecycleService } from "./billing-lifecycle.service";
+import { RealtimeEventsService } from "../realtime/realtime-events.service";
 
-@Controller('billing')
+@Controller("billing")
 export class BillingController {
   constructor(
     private readonly prisma: PrismaService,
@@ -40,18 +40,18 @@ export class BillingController {
 
   /** 可购套餐（全局） */
   @Public()
-  @Get('plans')
+  @Get("plans")
   plans() {
     return this.prisma.plan.findMany({
-      where: { status: 'NORMAL' },
-      orderBy: { priceMonthly: 'asc' },
+      where: { status: "NORMAL" },
+      orderBy: { priceMonthly: "asc" },
     });
   }
 
   /** 计费总览：订阅/权益/当前已用席位（仅计 ACTIVE） */
-  @Get('overview')
+  @Get("overview")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('billing:view')
+  @RequirePermissions("billing:view")
   overview(@CurrentOrg() org: OrgContext) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const [organization, entitlement, activeSeats, subscription] = await Promise.all([
@@ -61,11 +61,11 @@ export class BillingController {
         }),
         tx.entitlement.findUnique({ where: { organizationId: org.organizationId } }),
         tx.membership.count({
-          where: { organizationId: org.organizationId, status: 'ACTIVE' },
+          where: { organizationId: org.organizationId, status: "ACTIVE" },
         }),
         tx.subscription.findFirst({
-          where: { organizationId: org.organizationId, status: 'ACTIVE' },
-          orderBy: { createdAt: 'desc' },
+          where: { organizationId: org.organizationId, status: "ACTIVE" },
+          orderBy: { createdAt: "desc" },
         }),
       ]);
       return { organization, entitlement, subscription, activeSeats };
@@ -73,14 +73,14 @@ export class BillingController {
   }
 
   /** 事件列表（计费管理） */
-  @Get('events')
+  @Get("events")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('billing:manage')
+  @RequirePermissions("billing:manage")
   events(@CurrentOrg() org: OrgContext) {
     return this.prisma.withOrg(org.organizationId, (tx) =>
       tx.billingEvent.findMany({
         where: { organizationId: org.organizationId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
         take: 50,
       }),
     );
@@ -90,9 +90,9 @@ export class BillingController {
    * 沙盒内变更套餐（内部模拟，不产生真实支付）。
    * 成功后刷新权益快照并新建订阅；服务替身：仅在沙盒环境有效。
    */
-  @Post('subscribe')
+  @Post("subscribe")
   @UseGuards(OrgContextGuard, PermissionsGuard)
-  @RequirePermissions('billing:change')
+  @RequirePermissions("billing:change")
   subscribe(
     @Body() dto: SubscribeDto,
     @CurrentOrg() org: OrgContext,
@@ -101,10 +101,10 @@ export class BillingController {
   ) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const plan = await tx.plan.findFirst({ where: { code: dto.planCode } });
-      if (!plan) throw new BadRequestException({ code: 'PLAN_INVALID', message: '套餐不存在' });
+      if (!plan) throw new BadRequestException({ code: "PLAN_INVALID", message: "套餐不存在" });
 
       const activeSeats = await tx.membership.count({
-        where: { organizationId: org.organizationId, status: 'ACTIVE' },
+        where: { organizationId: org.organizationId, status: "ACTIVE" },
       });
 
       // 刷新权益快照（保留已用 AI 额度）
@@ -137,17 +137,17 @@ export class BillingController {
 
       // 旧订阅置为取消，建立新订阅
       await tx.subscription.updateMany({
-        where: { organizationId: org.organizationId, status: 'ACTIVE' },
-        data: { status: 'CANCELED' },
+        where: { organizationId: org.organizationId, status: "ACTIVE" },
+        data: { status: "CANCELED" },
       });
       const now = new Date();
       const periodEnd = new Date(now);
-      periodEnd.setMonth(periodEnd.getMonth() + (dto.interval === 'yearly' ? 12 : 1));
+      periodEnd.setMonth(periodEnd.getMonth() + (dto.interval === "yearly" ? 12 : 1));
       await tx.subscription.create({
         data: {
           organizationId: org.organizationId,
           planId: plan.id,
-          status: 'ACTIVE',
+          status: "ACTIVE",
           currentPeriodStart: now,
           currentPeriodEnd: periodEnd,
           seats: Math.max(activeSeats, 1),
@@ -161,18 +161,18 @@ export class BillingController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '套餐管理',
+        title: "套餐管理",
         businessType: BusinessType.UPDATE,
-        action: 'billing:change',
-        resourceType: 'Plan',
+        action: "billing:change",
+        resourceType: "Plan",
         resourceId: plan.id,
         after: { planCode: plan.code, seats: Math.max(activeSeats, 1) },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
 
-      this.realtime.emitToOrg(org.organizationId, 'billing:updated', {
+      this.realtime.emitToOrg(org.organizationId, "billing:updated", {
         planCode: plan.code,
       });
       return { changed: true, planCode: plan.code, activeSeats };
@@ -187,14 +187,14 @@ export class BillingController {
    * 幂等：(provider, eventId) 唯一，重复事件直接判重，不重复施加权益。
    */
   @Public()
-  @Post('webhook')
+  @Post("webhook")
   async webhook(@Req() req: RawBodyRequest<Request>) {
-    const secret = this.config.get<string>('BILLING_WEBHOOK_SECRET')?.trim();
+    const secret = this.config.get<string>("BILLING_WEBHOOK_SECRET")?.trim();
     if (!secret) {
       // fail-closed：未配置密钥时拒绝一切事件，而不是放行
       throw new UnauthorizedException({
-        code: 'WEBHOOK_NOT_CONFIGURED',
-        message: 'webhook 密钥未配置，拒绝事件',
+        code: "WEBHOOK_NOT_CONFIGURED",
+        message: "webhook 密钥未配置，拒绝事件",
       });
     }
     const dto = this.verifyWebhookSignature(req, secret);
@@ -210,7 +210,7 @@ export class BillingController {
    * 平台运维：手动触发一轮订阅生命周期扫描（平台超管专用）。
    * 用于排障/演示，正常情况下由每分钟的定时任务自动执行。
    */
-  @Post('lifecycle/run')
+  @Post("lifecycle/run")
   @UseGuards(PlatformAdminGuard)
   runLifecycle() {
     return this.lifecycle.run();
@@ -218,44 +218,39 @@ export class BillingController {
 
   /** 校验 webhook 签名并返回解析后的事件体；任何失败均 401，且不触碰数据库 */
   private verifyWebhookSignature(req: RawBodyRequest<Request>, secret: string): WebhookDto {
-    const signature = req.headers['x-webhook-signature'];
+    const signature = req.headers["x-webhook-signature"];
     const sigStr = Array.isArray(signature) ? signature[0] : signature;
     if (!sigStr || !req.rawBody) {
       throw new UnauthorizedException({
-        code: 'WEBHOOK_SIGNATURE_MISSING',
-        message: '缺少 webhook 签名或原始请求体',
+        code: "WEBHOOK_SIGNATURE_MISSING",
+        message: "缺少 webhook 签名或原始请求体",
       });
     }
 
-    const fields = new Map(
-      sigStr.split(',').map((kv) => kv.split('=') as [string, string]),
-    );
-    const t = fields.get('t');
-    const v1 = fields.get('v1');
+    const fields = new Map(sigStr.split(",").map((kv) => kv.split("=") as [string, string]));
+    const t = fields.get("t");
+    const v1 = fields.get("v1");
     if (!t || !v1) {
       throw new UnauthorizedException({
-        code: 'WEBHOOK_SIGNATURE_INVALID',
-        message: '签名格式无效，需要 t 与 v1',
+        code: "WEBHOOK_SIGNATURE_INVALID",
+        message: "签名格式无效，需要 t 与 v1",
       });
     }
 
     const ts = Number(t);
     if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
       throw new UnauthorizedException({
-        code: 'WEBHOOK_TIMESTAMP_INVALID',
-        message: '签名时间戳无效或超出 5 分钟有效窗口',
+        code: "WEBHOOK_TIMESTAMP_INVALID",
+        message: "签名时间戳无效或超出 5 分钟有效窗口",
       });
     }
 
-    const expected = createHmac('sha256', secret)
-      .update(`${t}.`)
-      .update(req.rawBody)
-      .digest();
-    const provided = Buffer.from(v1, 'hex');
+    const expected = createHmac("sha256", secret).update(`${t}.`).update(req.rawBody).digest();
+    const provided = Buffer.from(v1, "hex");
     if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
       throw new UnauthorizedException({
-        code: 'WEBHOOK_SIGNATURE_INVALID',
-        message: '签名校验失败',
+        code: "WEBHOOK_SIGNATURE_INVALID",
+        message: "签名校验失败",
       });
     }
 

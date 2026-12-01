@@ -12,8 +12,8 @@ import {
   BadRequestException,
   NotFoundException,
   ConflictException,
-} from '@nestjs/common';
-import { Request } from 'express';
+} from "@nestjs/common";
+import { Request } from "express";
 import {
   IsString,
   MinLength,
@@ -23,15 +23,15 @@ import {
   Min,
   IsEnum,
   Matches,
-} from 'class-validator';
-import { CommonStatus, YesNo } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AuditService, BusinessType } from '../audit/audit.service';
+} from "class-validator";
+import { CommonStatus, YesNo } from "@prisma/client";
+import { PrismaService } from "../../prisma/prisma.service";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { RequirePermissions } from "../../common/decorators/permissions.decorator";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { AuditService, BusinessType } from "../audit/audit.service";
 
 class DictTypeDto {
   @IsString()
@@ -42,7 +42,7 @@ class DictTypeDto {
   @IsString()
   @MinLength(2)
   @MaxLength(50)
-  @Matches(/^[a-zA-Z][a-zA-Z0-9_]*$/, { message: '字典编码须以字母开头，仅含字母数字下划线' })
+  @Matches(/^[a-zA-Z][a-zA-Z0-9_]*$/, { message: "字典编码须以字母开头，仅含字母数字下划线" })
   type: string;
 
   @IsOptional()
@@ -67,7 +67,7 @@ class DictDataDto {
   value: string;
 
   @IsString()
-  @Matches(/^[a-zA-Z][a-zA-Z0-9_]*$/, { message: '字典编码格式不正确' })
+  @Matches(/^[a-zA-Z][a-zA-Z0-9_]*$/, { message: "字典编码格式不正确" })
   dictType: string;
 
   @IsOptional()
@@ -108,12 +108,12 @@ export class DictController {
 
   /* ---------- 字典类型 ---------- */
 
-  @Get('dict-types')
-  @RequirePermissions('dict:list')
+  @Get("dict-types")
+  @RequirePermissions("dict:list")
   listTypes(
-    @Query('name') name?: string,
-    @Query('type') type?: string,
-    @Query('status') status?: CommonStatus,
+    @Query("name") name?: string,
+    @Query("type") type?: string,
+    @Query("status") status?: CommonStatus,
   ) {
     return this.prisma.dictType.findMany({
       where: {
@@ -121,12 +121,12 @@ export class DictController {
         ...(type ? { type: { contains: type } } : {}),
         ...(status ? { status } : {}),
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: "asc" },
     });
   }
 
-  @Post('dict-types')
-  @RequirePermissions('dict:add')
+  @Post("dict-types")
+  @RequirePermissions("dict:add")
   createType(
     @Body() dto: DictTypeDto,
     @CurrentOrg() org: OrgContext,
@@ -145,24 +145,24 @@ export class DictController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '字典管理',
+        title: "字典管理",
         businessType: BusinessType.INSERT,
-        action: 'dict:add',
-        resourceType: 'DictType',
+        action: "dict:add",
+        resourceType: "DictType",
         resourceId: type.id,
         after: { name: type.name, type: type.type },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
       return type;
     });
   }
 
-  @Patch('dict-types/:id')
-  @RequirePermissions('dict:edit')
+  @Patch("dict-types/:id")
+  @RequirePermissions("dict:edit")
   updateType(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Body() dto: Partial<DictTypeDto>,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
@@ -170,7 +170,7 @@ export class DictController {
   ) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const existing = await tx.dictType.findUnique({ where: { id } });
-      if (!existing) throw new NotFoundException({ code: 'NOT_FOUND', message: '字典类型不存在' });
+      if (!existing) throw new NotFoundException({ code: "NOT_FOUND", message: "字典类型不存在" });
 
       const type = await tx.dictType.update({
         where: { id },
@@ -179,48 +179,51 @@ export class DictController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '字典管理',
+        title: "字典管理",
         businessType: BusinessType.UPDATE,
-        action: 'dict:edit',
-        resourceType: 'DictType',
+        action: "dict:edit",
+        resourceType: "DictType",
         resourceId: id,
         before: { name: existing.name, status: existing.status },
         after: { name: type.name, status: type.status },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'PATCH',
+        requestMethod: "PATCH",
       });
       return type;
     });
   }
 
-  @Delete('dict-types/:id')
-  @RequirePermissions('dict:remove')
+  @Delete("dict-types/:id")
+  @RequirePermissions("dict:remove")
   removeType(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
   ) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const existing = await tx.dictType.findUnique({ where: { id } });
-      if (!existing) throw new NotFoundException({ code: 'NOT_FOUND', message: '字典类型不存在' });
+      if (!existing) throw new NotFoundException({ code: "NOT_FOUND", message: "字典类型不存在" });
       const dataCount = await tx.dictData.count({ where: { dictType: existing.type } });
       if (dataCount > 0) {
-        throw new ConflictException({ code: 'DICT_HAS_DATA', message: '字典下仍有数据，请先删除字典数据' });
+        throw new ConflictException({
+          code: "DICT_HAS_DATA",
+          message: "字典下仍有数据，请先删除字典数据",
+        });
       }
       await tx.dictType.delete({ where: { id } });
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '字典管理',
+        title: "字典管理",
         businessType: BusinessType.DELETE,
-        action: 'dict:remove',
-        resourceType: 'DictType',
+        action: "dict:remove",
+        resourceType: "DictType",
         resourceId: id,
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'DELETE',
+        requestMethod: "DELETE",
       });
       return { deleted: true, id };
     });
@@ -229,21 +232,19 @@ export class DictController {
   /* ---------- 字典数据 ---------- */
 
   /** 按字典编码拉数据（业务表单选项也走这里） */
-  @Get('dict-data')
-  @RequirePermissions('dict:list')
-  listData(
-    @Query('dictType') dictType: string,
-    @Query('status') status?: CommonStatus,
-  ) {
-    if (!dictType) throw new BadRequestException({ code: 'DICT_TYPE_REQUIRED', message: '缺少 dictType 参数' });
+  @Get("dict-data")
+  @RequirePermissions("dict:list")
+  listData(@Query("dictType") dictType: string, @Query("status") status?: CommonStatus) {
+    if (!dictType)
+      throw new BadRequestException({ code: "DICT_TYPE_REQUIRED", message: "缺少 dictType 参数" });
     return this.prisma.dictData.findMany({
       where: { dictType, ...(status ? { status } : {}) },
-      orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ sort: "asc" }, { createdAt: "asc" }],
     });
   }
 
-  @Post('dict-data')
-  @RequirePermissions('dict:add')
+  @Post("dict-data")
+  @RequirePermissions("dict:add")
   createData(
     @Body() dto: DictDataDto,
     @CurrentOrg() org: OrgContext,
@@ -252,7 +253,8 @@ export class DictController {
   ) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const typeExists = await tx.dictType.findUnique({ where: { type: dto.dictType } });
-      if (!typeExists) throw new BadRequestException({ code: 'DICT_TYPE_NOT_FOUND', message: '字典类型不存在' });
+      if (!typeExists)
+        throw new BadRequestException({ code: "DICT_TYPE_NOT_FOUND", message: "字典类型不存在" });
 
       const data = await tx.dictData.create({
         data: {
@@ -269,24 +271,24 @@ export class DictController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '字典管理',
+        title: "字典管理",
         businessType: BusinessType.INSERT,
-        action: 'dict:data:add',
-        resourceType: 'DictData',
+        action: "dict:data:add",
+        resourceType: "DictData",
         resourceId: data.id,
         after: { label: data.label, value: data.value },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
       return data;
     });
   }
 
-  @Patch('dict-data/:id')
-  @RequirePermissions('dict:edit')
+  @Patch("dict-data/:id")
+  @RequirePermissions("dict:edit")
   updateData(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Body() dto: Partial<DictDataDto>,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
@@ -294,7 +296,7 @@ export class DictController {
   ) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const existing = await tx.dictData.findUnique({ where: { id } });
-      if (!existing) throw new NotFoundException({ code: 'NOT_FOUND', message: '字典数据不存在' });
+      if (!existing) throw new NotFoundException({ code: "NOT_FOUND", message: "字典数据不存在" });
 
       const data = await tx.dictData.update({
         where: { id },
@@ -311,25 +313,25 @@ export class DictController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '字典管理',
+        title: "字典管理",
         businessType: BusinessType.UPDATE,
-        action: 'dict:data:edit',
-        resourceType: 'DictData',
+        action: "dict:data:edit",
+        resourceType: "DictData",
         resourceId: id,
         before: { label: existing.label, value: existing.value },
         after: { label: data.label, value: data.value },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'PATCH',
+        requestMethod: "PATCH",
       });
       return data;
     });
   }
 
-  @Delete('dict-data/:id')
-  @RequirePermissions('dict:remove')
+  @Delete("dict-data/:id")
+  @RequirePermissions("dict:remove")
   removeData(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
@@ -339,14 +341,14 @@ export class DictController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '字典管理',
+        title: "字典管理",
         businessType: BusinessType.DELETE,
-        action: 'dict:data:remove',
-        resourceType: 'DictData',
+        action: "dict:data:remove",
+        resourceType: "DictData",
         resourceId: id,
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'DELETE',
+        requestMethod: "DELETE",
       });
       return { deleted: true, id };
     });

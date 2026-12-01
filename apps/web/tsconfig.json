@@ -34,7 +34,9 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next-verification/types/**/*.ts",
-    ".next-collab-local/types/**/*.ts"
+    ".next-collab-local/types/**/*.ts",
+    ".next-collab-redesign/types/**/*.ts",
+    ".next-collab-board/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -2,8 +2,7 @@ const { Pool } = require("pg");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 (async () => {
-  if (!process.env.DATABASE_ADMIN_URL)
-    throw new Error("DATABASE_ADMIN_URL is required");
+  if (!process.env.DATABASE_ADMIN_URL) throw new Error("DATABASE_ADMIN_URL is required");
   const pool = new Pool({ connectionString: process.env.DATABASE_ADMIN_URL });
   const c = await pool.connect();
   try {
@@ -14,6 +13,7 @@ const { join } = require("node:path");
     await c.query(readFileSync(join(__dirname, "voice.sql"), "utf8"));
     await c.query(readFileSync(join(__dirname, "persona.sql"), "utf8"));
     await c.query(readFileSync(join(__dirname, "meetings.sql"), "utf8"));
+    await c.query(readFileSync(join(__dirname, "collab-share.sql"), "utf8"));
     await c.query("COMMIT");
     console.log("CollabSpace additive migration applied");
   } catch (e) {

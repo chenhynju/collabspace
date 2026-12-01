@@ -1,13 +1,8 @@
 const { readFileSync } = require("node:fs");
 const config = JSON.parse(
-  readFileSync(
-    process.env.COLLAB_BROWSER_CONFIG || ".test-runs/collab-local/config.json",
-    "utf8",
-  ),
+  readFileSync(process.env.COLLAB_BROWSER_CONFIG || ".test-runs/collab-local/config.json", "utf8"),
 );
-const local = ["localhost", "127.0.0.1", "::1"].includes(
-  new URL(config.WEB_URL).hostname,
-);
+const local = ["localhost", "127.0.0.1", "::1"].includes(new URL(config.WEB_URL).hostname);
 if (!local) {
   if (
     new URL(config.WEB_URL).protocol !== "https:" ||
@@ -24,12 +19,9 @@ if (!local) {
     "TEST_MEMBER",
     "TEST_ADMIN",
   ])
-    if (!config[key])
-      throw Error(`Missing online acceptance configuration: ${key}`);
+    if (!config[key]) throw Error(`Missing online acceptance configuration: ${key}`);
   if (config.DATABASE_ADMIN_URL)
-    throw Error(
-      "Online browser acceptance must not use an administrative database connection",
-    );
+    throw Error("Online browser acceptance must not use an administrative database connection");
 }
 module.exports = {
   TEST_PASSWORD: "Passw0rd!",

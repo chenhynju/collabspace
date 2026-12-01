@@ -12,20 +12,20 @@ import {
   ConflictException,
   BadRequestException,
   NotFoundException,
-} from '@nestjs/common';
-import { Request } from 'express';
-import { ResourceAccessGuard } from '../groups/resource-access.guard';
-import { PrismaService } from '../../prisma/prisma.service';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AuditService, BusinessType } from '../audit/audit.service';
-import { CreateProjectDto, UpdateProjectDto } from './dto/project.dto';
-import { RealtimeEventsService } from '../realtime/realtime-events.service';
+} from "@nestjs/common";
+import { Request } from "express";
+import { ResourceAccessGuard } from "../groups/resource-access.guard";
+import { PrismaService } from "../../prisma/prisma.service";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { RequirePermissions } from "../../common/decorators/permissions.decorator";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { AuditService, BusinessType } from "../audit/audit.service";
+import { CreateProjectDto, UpdateProjectDto } from "./dto/project.dto";
+import { RealtimeEventsService } from "../realtime/realtime-events.service";
 
-@Controller('projects')
+@Controller("projects")
 @UseGuards(OrgContextGuard, PermissionsGuard, ResourceAccessGuard)
 export class ProjectsController {
   constructor(
@@ -35,12 +35,12 @@ export class ProjectsController {
   ) {}
 
   @Get()
-  @RequirePermissions('project:list')
+  @RequirePermissions("project:list")
   list(
     @CurrentOrg() org: OrgContext,
     @Req() accessReq: Request,
-    @Query('workspaceId') workspaceId?: string,
-    @Query('status') status?: string,
+    @Query("workspaceId") workspaceId?: string,
+    @Query("status") status?: string,
   ) {
     return this.prisma.withOrg(org.organizationId, (tx) =>
       tx.project.findMany({
@@ -55,27 +55,27 @@ export class ProjectsController {
           owner: { select: { id: true, name: true } },
           _count: { select: { tasks: true, files: true } },
         },
-        orderBy: { updatedAt: 'desc' },
+        orderBy: { updatedAt: "desc" },
       }),
     );
   }
 
-  @Get(':id')
-  @RequirePermissions('project:query')
-  async detail(@Param('id') id: string, @CurrentOrg() org: OrgContext) {
+  @Get(":id")
+  @RequirePermissions("project:query")
+  async detail(@Param("id") id: string, @CurrentOrg() org: OrgContext) {
     const project = await this.prisma.withOrg(org.organizationId, (tx) =>
       tx.project.findFirst({
         where: { id, organizationId: org.organizationId },
         include: {
           workspace: true,
           owner: { select: { id: true, name: true, email: true } },
-          tasks: { orderBy: { createdAt: 'desc' } },
-          files: { orderBy: { createdAt: 'desc' } },
+          tasks: { orderBy: { createdAt: "desc" } },
+          files: { orderBy: { createdAt: "desc" } },
         },
       }),
     );
     if (!project) {
-      throw new NotFoundException({ code: 'PROJECT_NOT_FOUND', message: '项目不存在或已删除' });
+      throw new NotFoundException({ code: "PROJECT_NOT_FOUND", message: "项目不存在或已删除" });
     }
     // File.size 为 BigInt，JSON 序列化前转字符串
     return {
@@ -85,7 +85,7 @@ export class ProjectsController {
   }
 
   @Post()
-  @RequirePermissions('project:add')
+  @RequirePermissions("project:add")
   create(
     @Body() dto: CreateProjectDto,
     @CurrentOrg() org: OrgContext,
@@ -98,7 +98,7 @@ export class ProjectsController {
         where: { id: dto.workspaceId, organizationId: org.organizationId },
       });
       if (!workspace) {
-        throw new BadRequestException({ code: 'WORKSPACE_INVALID', message: '工作区不存在' });
+        throw new BadRequestException({ code: "WORKSPACE_INVALID", message: "工作区不存在" });
       }
 
       // 项目数配额（排除 ARCHIVED）
@@ -109,12 +109,12 @@ export class ProjectsController {
         const activeCount = await tx.project.count({
           where: {
             organizationId: org.organizationId,
-            status: { not: 'ARCHIVED' },
+            status: { not: "ARCHIVED" },
           },
         });
         if (activeCount >= entitlement.maxProjects) {
           throw new ConflictException({
-            code: 'PROJECT_LIMIT',
+            code: "PROJECT_LIMIT",
             message: `已达套餐项目数上限（${entitlement.maxProjects}），请升级套餐`,
           });
         }
@@ -127,24 +127,24 @@ export class ProjectsController {
           ownerId: me.id,
           name: dto.name,
           description: dto.description,
-          status: 'DRAFT',
+          status: "DRAFT",
         },
       });
 
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '项目管理',
+        title: "项目管理",
         businessType: BusinessType.INSERT,
-        action: 'project:add',
-        resourceType: 'Project',
+        action: "project:add",
+        resourceType: "Project",
         resourceId: project.id,
         after: { name: project.name, status: project.status },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
-      this.realtime.emitToOrg(org.organizationId, 'project:created', {
+      this.realtime.emitToOrg(org.organizationId, "project:created", {
         projectId: project.id,
         name: project.name,
       });
@@ -152,10 +152,10 @@ export class ProjectsController {
     });
   }
 
-  @Patch(':id')
-  @RequirePermissions('project:edit')
+  @Patch(":id")
+  @RequirePermissions("project:edit")
   update(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Body() dto: UpdateProjectDto,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
@@ -169,17 +169,17 @@ export class ProjectsController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '项目管理',
+        title: "项目管理",
         businessType: BusinessType.UPDATE,
-        action: 'project:edit',
-        resourceType: 'Project',
+        action: "project:edit",
+        resourceType: "Project",
         resourceId: id,
         after: updated,
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'PATCH',
+        requestMethod: "PATCH",
       });
-      this.realtime.emitToProject(org.organizationId, id, 'project:updated', {
+      this.realtime.emitToProject(org.organizationId, id, "project:updated", {
         projectId: id,
         by: { userId: me.id },
       });
@@ -189,55 +189,55 @@ export class ProjectsController {
 
   // ---------- 状态机 ----------
 
-  @Post(':id/activate')
-  @RequirePermissions('project:edit')
+  @Post(":id/activate")
+  @RequirePermissions("project:edit")
   activate(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
   ) {
     return this.transition(id, org, me.id, req, {
-      from: 'DRAFT',
-      to: 'ACTIVE',
-      action: 'project:activate',
+      from: "DRAFT",
+      to: "ACTIVE",
+      action: "project:activate",
     });
   }
 
-  @Post(':id/deliver')
-  @RequirePermissions('project:deliver')
+  @Post(":id/deliver")
+  @RequirePermissions("project:deliver")
   deliver(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
   ) {
     return this.transition(id, org, me.id, req, {
-      from: 'ACTIVE',
-      to: 'DELIVERED',
-      action: 'project:deliver',
+      from: "ACTIVE",
+      to: "DELIVERED",
+      action: "project:deliver",
     });
   }
 
-  @Post(':id/archive')
-  @RequirePermissions('project:edit')
+  @Post(":id/archive")
+  @RequirePermissions("project:edit")
   archive(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
   ) {
     return this.transition(id, org, me.id, req, {
-      from: ['ACTIVE', 'DELIVERED'],
-      to: 'ARCHIVED',
-      action: 'project:archive',
+      from: ["ACTIVE", "DELIVERED"],
+      to: "ARCHIVED",
+      action: "project:archive",
     });
   }
 
-  @Delete(':id')
-  @RequirePermissions('project:remove')
+  @Delete(":id")
+  @RequirePermissions("project:remove")
   remove(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
@@ -247,27 +247,27 @@ export class ProjectsController {
         where: { id, organizationId: org.organizationId },
       });
       if (!before) return { deleted: false };
-      if (before.status !== 'DRAFT') {
+      if (before.status !== "DRAFT") {
         throw new ConflictException({
-          code: 'PROJECT_NOT_DELETABLE',
-          message: '仅草稿状态项目可删除，其他状态请归档',
+          code: "PROJECT_NOT_DELETABLE",
+          message: "仅草稿状态项目可删除，其他状态请归档",
         });
       }
       await tx.project.delete({ where: { id } });
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '项目管理',
+        title: "项目管理",
         businessType: BusinessType.DELETE,
-        action: 'project:remove',
-        resourceType: 'Project',
+        action: "project:remove",
+        resourceType: "Project",
         resourceId: id,
         before,
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'DELETE',
+        requestMethod: "DELETE",
       });
-      this.realtime.emitToOrg(org.organizationId, 'project:deleted', { projectId: id });
+      this.realtime.emitToOrg(org.organizationId, "project:deleted", { projectId: id });
       return { deleted: true, id };
     });
   }
@@ -284,11 +284,11 @@ export class ProjectsController {
       const before = await tx.project.findFirst({
         where: { id, organizationId: org.organizationId },
       });
-      if (!before) throw new BadRequestException({ code: 'NOT_FOUND', message: '项目不存在' });
+      if (!before) throw new BadRequestException({ code: "NOT_FOUND", message: "项目不存在" });
       if (!allowedFrom.includes(before.status)) {
         throw new ConflictException({
-          code: 'INVALID_TRANSITION',
-          message: `项目当前状态 ${before.status} 不允许此操作（需 ${allowedFrom.join('/')}）`,
+          code: "INVALID_TRANSITION",
+          message: `项目当前状态 ${before.status} 不允许此操作（需 ${allowedFrom.join("/")}）`,
         });
       }
       const updated = await tx.project.update({
@@ -298,18 +298,18 @@ export class ProjectsController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId,
-        title: '项目管理',
+        title: "项目管理",
         businessType: BusinessType.STATUS,
         action: spec.action,
-        resourceType: 'Project',
+        resourceType: "Project",
         resourceId: id,
         before: { status: before.status },
         after: { status: updated.status },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
-      this.realtime.emitToProject(org.organizationId, id, 'project:updated', {
+      this.realtime.emitToProject(org.organizationId, id, "project:updated", {
         projectId: id,
         status: updated.status,
       });

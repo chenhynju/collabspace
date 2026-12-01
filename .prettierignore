@@ -1,0 +1,8 @@
+**/next-env.d.ts
+**/.next/
+**/dist/
+**/coverage/
+.test-runs/
+.screenshots/
+evidence/
+apps/web/public/

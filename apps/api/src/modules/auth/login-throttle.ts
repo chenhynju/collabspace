@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus } from "@nestjs/common";
 
 const WINDOW_MS = 5 * 60 * 1000;
 const MAX_FAILURES = 5;
@@ -19,12 +19,10 @@ export class LoginThrottle {
     this.sweep();
     const arr = this.prune(key);
     if (arr.length >= MAX_FAILURES) {
-      const retryAfterSec = Math.ceil(
-        (WINDOW_MS - (Date.now() - arr[0])) / 1000,
-      );
+      const retryAfterSec = Math.ceil((WINDOW_MS - (Date.now() - arr[0])) / 1000);
       throw new HttpException(
         {
-          code: 'LOGIN_THROTTLED',
+          code: "LOGIN_THROTTLED",
           message: `尝试过于频繁，请 ${Math.max(1, retryAfterSec)} 秒后再试`,
         },
         HttpStatus.TOO_MANY_REQUESTS,

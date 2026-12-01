@@ -1,9 +1,9 @@
-import { Module } from '@nestjs/common';
-import { MenusController } from './menus.controller';
-import { DictController } from './dict.controller';
-import { ConfigController } from './config.controller';
-import { LoginLogController } from './login-log.controller';
-import { AuditModule } from '../audit/audit.module';
+import { Module } from "@nestjs/common";
+import { MenusController } from "./menus.controller";
+import { DictController } from "./dict.controller";
+import { ConfigController } from "./config.controller";
+import { LoginLogController } from "./login-log.controller";
+import { AuditModule } from "../audit/audit.module";
 
 /**
  * 系统管理（平台全局部分）：菜单 / 字典 / 参数 / 登录日志。

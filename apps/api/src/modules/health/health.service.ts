@@ -1,14 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { PrismaService } from '../../prisma/prisma.service';
-import { createClient, RedisClientType } from 'redis';
+import { Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { PrismaService } from "../../prisma/prisma.service";
+import { createClient, RedisClientType } from "redis";
 
 export interface HealthStatus {
-  status: 'ok' | 'degraded';
+  status: "ok" | "degraded";
   uptimeSeconds: number;
   checks: {
-    database: 'up' | 'down';
-    redis: 'up' | 'down' | 'skipped';
+    database: "up" | "down";
+    redis: "up" | "down" | "skipped";
   };
 }
 
@@ -32,8 +32,8 @@ export class HealthService {
     const db = await this.checkDatabase();
     const redis = await this.checkRedis();
 
-    const status: HealthStatus['status'] =
-      db === 'up' && (redis === 'up' || redis === 'skipped') ? 'ok' : 'degraded';
+    const status: HealthStatus["status"] =
+      db === "up" && (redis === "up" || redis === "skipped") ? "ok" : "degraded";
 
     return {
       status,
@@ -42,30 +42,30 @@ export class HealthService {
     };
   }
 
-  private async checkDatabase(): Promise<'up' | 'down'> {
+  private async checkDatabase(): Promise<"up" | "down"> {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
-      return 'up';
+      return "up";
     } catch (e) {
       this.logger.warn(`DB health check failed: ${(e as Error).message}`);
-      return 'down';
+      return "down";
     }
   }
 
-  private async checkRedis(): Promise<'up' | 'down' | 'skipped'> {
-    const url = this.config.get<string>('REDIS_URL');
-    if (!url) return 'skipped';
+  private async checkRedis(): Promise<"up" | "down" | "skipped"> {
+    const url = this.config.get<string>("REDIS_URL");
+    if (!url) return "skipped";
     try {
       if (!this.redisClient) {
         this.redisClient = createClient({ url, socket: { connectTimeout: 2000 } });
-        this.redisClient.on('error', () => {});
+        this.redisClient.on("error", () => {});
       }
       if (!this.redisClient.isOpen) await this.redisClient.connect();
       const pong = await this.redisClient.ping();
-      return pong === 'PONG' ? 'up' : 'down';
+      return pong === "PONG" ? "up" : "down";
     } catch (e) {
       this.logger.warn(`Redis health check failed: ${(e as Error).message}`);
-      return 'down';
+      return "down";
     }
   }
 }

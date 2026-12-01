@@ -42,10 +42,7 @@ test("restoring rich text creates independent CRDT identities and content", () =
   );
   assert.notDeepEqual(Y.encodeStateVector(fresh), Y.encodeStateVector(old));
   fresh.getXmlFragment("default").delete(0, 1);
-  assert.match(
-    old.getXmlFragment("default").toString(),
-    /Accepted requirements/,
-  );
+  assert.match(old.getXmlFragment("default").toString(), /Accepted requirements/);
 });
 test("reject oversized and malformed update envelopes before decode", () => {
   assert.throws(() => decoded("!!!!"), { code: "INVALID_UPDATE" });
@@ -68,8 +65,5 @@ test("local undo preserves remote edits and relative anchors survive insertion",
   Y.applyUpdate(a, Y.encodeStateAsUpdate(b), "remote");
   undo.undo();
   assert.equal(text.toString(), "remote Hello");
-  assert.equal(
-    Y.createAbsolutePositionFromRelativePosition(anchor, a).index,
-    8,
-  );
+  assert.equal(Y.createAbsolutePositionFromRelativePosition(anchor, a).index, 8);
 });

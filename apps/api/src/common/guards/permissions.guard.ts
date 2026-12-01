@@ -1,15 +1,7 @@
-import {
-  Injectable,
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-} from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
-import {
-  PERMISSIONS_KEY,
-  REQUIRE_ALL_KEY,
-} from '../decorators/permissions.decorator';
-import { hasPermission, hasAny } from '../util/perms';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { PERMISSIONS_KEY, REQUIRE_ALL_KEY } from "../decorators/permissions.decorator";
+import { hasPermission, hasAny } from "../util/perms";
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -19,13 +11,13 @@ export class PermissionsGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const orgContext = request.orgContext;
     if (!orgContext) {
-      throw new ForbiddenException({ code: 'FORBIDDEN', message: '缺少组织上下文' });
+      throw new ForbiddenException({ code: "FORBIDDEN", message: "缺少组织上下文" });
     }
 
     // OWNER 角色在组织内拥有全部权限（对应 RuoYi 超管放行）
-    const granted: string[] = orgContext.roleKeys?.includes('OWNER')
-      ? ['*']
-      : orgContext.perms ?? [];
+    const granted: string[] = orgContext.roleKeys?.includes("OWNER")
+      ? ["*"]
+      : (orgContext.perms ?? []);
 
     const allRequired = this.reflector.getAllAndOverride<string[]>(REQUIRE_ALL_KEY, [
       context.getHandler(),
@@ -35,8 +27,8 @@ export class PermissionsGuard implements CanActivate {
       const ok = allRequired.every((p) => hasPermission(granted, p));
       if (!ok) {
         throw new ForbiddenException({
-          code: 'PERMISSION_DENIED',
-          message: `缺少权限: ${allRequired.join(', ')}`,
+          code: "PERMISSION_DENIED",
+          message: `缺少权限: ${allRequired.join(", ")}`,
         });
       }
       return true;
@@ -50,8 +42,8 @@ export class PermissionsGuard implements CanActivate {
 
     if (!hasAny(granted, anyRequired)) {
       throw new ForbiddenException({
-        code: 'PERMISSION_DENIED',
-        message: `缺少权限: ${anyRequired.join(', ')}`,
+        code: "PERMISSION_DENIED",
+        message: `缺少权限: ${anyRequired.join(", ")}`,
       });
     }
     return true;

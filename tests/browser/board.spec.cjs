@@ -6,7 +6,7 @@ test("whiteboard: discover, draw, concurrent accounts, cursors, undo, offline re
   request,
 }) => {
   const contexts = [];
-  const diagnostics=[];
+  const diagnostics = [];
   const api = config.NEXT_PUBLIC_API_URL;
   async function login(email) {
     const r = await request.post(`${api}/auth/login`, {
@@ -33,16 +33,47 @@ test("whiteboard: discover, draw, concurrent accounts, cursors, undo, offline re
       { token, org: config.TEST_ORG },
     );
     const p = await c.newPage();
-    if(process.env.COLLAB_WS_DIAGNOSTICS){
-      const Y=require('../../packages/collab-store/node_modules/yjs'),state=new Y.Doc(),page=contexts.length;
-      p.on('websocket',ws=>{if(!ws.url().includes('/collab'))return;
-        ws.on('framesent',event=>{try{const m=JSON.parse(String(event.payload));diagnostics.push({page,direction:'sent',type:m.type,docId:m.type==='auth'?m.docId:undefined,updateId:m.updateId});}catch{}});
-        ws.on('close',()=>diagnostics.push({page,type:'closed'}));
-        ws.on('framereceived',event=>{try{const m=JSON.parse(String(event.payload));if(m.type==='synced'||m.type==='remote')Y.applyUpdate(state,Buffer.from(m.update,'base64'));diagnostics.push({page,type:m.type,seq:m.seq,code:m.code,shapes:state.getMap('shapes').size,pending:!!state.store.pendingStructs});}catch{diagnostics.push({page,type:'decode-error'});}});
+    if (process.env.COLLAB_WS_DIAGNOSTICS) {
+      const Y = require("../../packages/collab-store/node_modules/yjs"),
+        state = new Y.Doc(),
+        page = contexts.length;
+      p.on("websocket", (ws) => {
+        if (!ws.url().includes("/collab")) return;
+        ws.on("framesent", (event) => {
+          try {
+            const m = JSON.parse(String(event.payload));
+            diagnostics.push({
+              page,
+              direction: "sent",
+              type: m.type,
+              docId: m.type === "auth" ? m.docId : undefined,
+              updateId: m.updateId,
+            });
+          } catch {}
+        });
+        ws.on("close", () => diagnostics.push({ page, type: "closed" }));
+        ws.on("framereceived", (event) => {
+          try {
+            const m = JSON.parse(String(event.payload));
+            if (m.type === "synced" || m.type === "remote")
+              Y.applyUpdate(state, Buffer.from(m.update, "base64"));
+            diagnostics.push({
+              page,
+              type: m.type,
+              seq: m.seq,
+              code: m.code,
+              shapes: state.getMap("shapes").size,
+              pending: !!state.store.pendingStructs,
+            });
+          } catch {
+            diagnostics.push({ page, type: "decode-error" });
+          }
+        });
       });
     }
     await p.goto(config.WEB_URL + path);
-    if (path.includes("/documents/")) await p.getByRole("button", { name: "自由画布", exact: true }).click();
+    if (path.includes("/documents/"))
+      await p.getByRole("button", { name: "自由画布", exact: true }).click();
     return p;
   }
   const saved = (p) =>
@@ -52,13 +83,9 @@ test("whiteboard: discover, draw, concurrent accounts, cursors, undo, offline re
   const shapes = (p) => p.getByTestId("board-shape");
   try {
     const a = await pageFor(owner, "/collaboration");
-    await expect(
-      a.getByRole("heading", { name: "协作空间", exact: true }),
-    ).toBeVisible();
-    await a
-      .locator(`a[href="/projects/${config.TEST_PROJECT}/content"]`)
-      .click();
-    await a.getByRole("button",{name:"新建 白板 / Mermaid",exact:true}).click();
+    await expect(a.getByRole("heading", { name: "协作空间", exact: true })).toBeVisible();
+    await a.locator(`a[href="/projects/${config.TEST_PROJECT}/content"]`).click();
+    await a.getByRole("button", { name: "新建 白板 / Mermaid", exact: true }).click();
     await expect(a).toHaveURL(/\/documents\/[a-f0-9-]+/, { timeout: 90000 });
     await a.getByRole("button", { name: "自由画布", exact: true }).click();
     await expect(a.getByTestId("whiteboard-canvas")).toBeVisible();
@@ -81,13 +108,9 @@ test("whiteboard: discover, draw, concurrent accounts, cursors, undo, offline re
       v = await pageFor(viewer, path);
     await saved(b);
     await saved(v);
-    await expect(
-      v.getByRole("button", { name: "矩形", exact: true }),
-    ).toBeDisabled();
+    await expect(v.getByRole("button", { name: "矩形", exact: true })).toBeDisabled();
     await a.getByRole("button", { name: "矩形", exact: true }).click();
-    await a
-      .getByTestId("whiteboard-canvas")
-      .click({ position: { x: 100, y: 100 } });
+    await a.getByTestId("whiteboard-canvas").click({ position: { x: 100, y: 100 } });
     await a.getByLabel("图形文字").fill("Architecture");
     await saved(a);
     await expect(shapes(b).filter({ hasText: "Architecture" })).toHaveCount(1);
@@ -101,16 +124,10 @@ test("whiteboard: discover, draw, concurrent accounts, cursors, undo, offline re
     await a.mouse.up();
     await saved(a);
     await expect
-      .poll(async () =>
-        Number(
-          await shapes(b).first().locator("rect").first().getAttribute("x"),
-        ),
-      )
+      .poll(async () => Number(await shapes(b).first().locator("rect").first().getAttribute("x")))
       .not.toBe(x);
     await b.getByRole("button", { name: "便签", exact: true }).click();
-    await b
-      .getByTestId("whiteboard-canvas")
-      .click({ position: { x: 380, y: 210 } });
+    await b.getByTestId("whiteboard-canvas").click({ position: { x: 380, y: 210 } });
     await b.getByLabel("图形文字").fill("Remote idea");
     await saved(b);
     await expect(shapes(a)).toHaveCount(2);
@@ -133,13 +150,9 @@ test("whiteboard: discover, draw, concurrent accounts, cursors, undo, offline re
     await expect(a.getByLabel("陆小鹿 的白板光标")).toBeVisible();
     await b.context().setOffline(true);
     await b.getByLabel("图形文字").fill("Offline idea");
-    await expect(
-      b.getByText("已保存到此设备 · 离线", { exact: false }),
-    ).toBeVisible();
+    await expect(b.getByText("已保存到此设备 · 离线", { exact: false })).toBeVisible();
     await a.getByRole("button", { name: "椭圆", exact: true }).click();
-    await a
-      .getByTestId("whiteboard-canvas")
-      .click({ position: { x: 520, y: 90 } });
+    await a.getByTestId("whiteboard-canvas").click({ position: { x: 520, y: 90 } });
     await saved(a);
     await b.context().setOffline(false);
     await saved(b);
@@ -190,14 +203,14 @@ test("whiteboard: discover, draw, concurrent accounts, cursors, undo, offline re
       ).ok(),
     ).toBeTruthy();
     await b.context().setOffline(false);
-    await expect(
-      b.getByText("权限已撤销，未同步草稿可导出", { exact: false }),
-    ).toBeVisible();
-    await expect(
-      shapes(v).filter({ hasText: "Revoked private draft" }),
-    ).toHaveCount(0);
+    await expect(b.getByText("权限已撤销，未同步草稿可导出", { exact: false })).toBeVisible();
+    await expect(shapes(v).filter({ hasText: "Revoked private draft" })).toHaveCount(0);
   } finally {
     for (const c of contexts) await c.close();
-    if(process.env.COLLAB_WS_DIAGNOSTICS)require('node:fs').writeFileSync('.test-runs/richtext-board-ws.json',JSON.stringify(diagnostics,null,2));
+    if (process.env.COLLAB_WS_DIAGNOSTICS)
+      require("node:fs").writeFileSync(
+        ".test-runs/richtext-board-ws.json",
+        JSON.stringify(diagnostics, null, 2),
+      );
   }
 });

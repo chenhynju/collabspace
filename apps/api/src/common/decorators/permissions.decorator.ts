@@ -1,7 +1,7 @@
-import { SetMetadata } from '@nestjs/common';
+import { SetMetadata } from "@nestjs/common";
 
-export const PERMISSIONS_KEY = 'required_permissions';
-export const REQUIRE_ALL_KEY = 'require_all_permissions';
+export const PERMISSIONS_KEY = "required_permissions";
+export const REQUIRE_ALL_KEY = "require_all_permissions";
 
 /**
  * 要求当前用户在当前组织下拥有指定权限码（任一即可通过）。

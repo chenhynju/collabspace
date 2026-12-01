@@ -1,8 +1,8 @@
-'use client';
-import { useEffect, useState } from 'react';
-import { useAuthStore } from '@/store/auth';
-import { api } from '@/lib/api';
-import { useRouter } from 'next/navigation';
+"use client";
+import { useEffect, useState } from "react";
+import { useAuthStore } from "@/store/auth";
+import { api } from "@/lib/api";
+import { useRouter } from "next/navigation";
 
 interface Member {
   id: string;
@@ -14,14 +14,15 @@ interface Member {
 export default function NewConversationModal({ onClose }: { onClose: () => void }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [groupTitle, setGroupTitle] = useState('');
-  const [mode, setMode] = useState<'direct' | 'group'>('direct');
+  const [groupTitle, setGroupTitle] = useState("");
+  const [mode, setMode] = useState<"direct" | "group">("direct");
   const currentOrgId = useAuthStore((s) => s.currentOrgId);
   const router = useRouter();
 
   useEffect(() => {
     if (!currentOrgId) return;
-    api.get('/members')
+    api
+      .get("/members")
       .then((res) => {
         // /members 返回成员关系行 { id, user: { id, name, email, avatarUrl }, ... }，需展平
         const rows: any[] = Array.isArray(res.data) ? res.data : (res.data?.list ?? []);
@@ -30,8 +31,8 @@ export default function NewConversationModal({ onClose }: { onClose: () => void 
             const u = r.user ?? r;
             return {
               id: u.id,
-              name: u.name ?? u.email ?? '未知用户',
-              email: u.email ?? '',
+              name: u.name ?? u.email ?? "未知用户",
+              email: u.email ?? "",
               avatarUrl: u.avatarUrl ?? null,
             };
           }),
@@ -41,19 +42,20 @@ export default function NewConversationModal({ onClose }: { onClose: () => void 
   }, [currentOrgId]);
 
   const toggleSelect = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
   const create = async () => {
-    if (mode === 'direct') {
+    if (mode === "direct") {
       if (selectedIds.length !== 1) return;
-      const res = await api.post('/conversations/direct', { userId: selectedIds[0] });
+      const res = await api.post("/conversations/direct", { userId: selectedIds[0] });
       router.push(`/im?c=${res.data.id}`);
     } else {
       if (selectedIds.length < 1 || !groupTitle.trim()) return;
-      const res = await api.post('/conversations/group', { title: groupTitle.trim(), memberIds: selectedIds });
+      const res = await api.post("/conversations/group", {
+        title: groupTitle.trim(),
+        memberIds: selectedIds,
+      });
       router.push(`/im?c=${res.data.id}`);
     }
     onClose();
@@ -64,23 +66,25 @@ export default function NewConversationModal({ onClose }: { onClose: () => void 
       <div className="bg-white rounded-xl shadow-lg w-[420px] max-h-[80vh] flex flex-col">
         <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center">
           <h3 className="font-semibold text-slate-800">发起聊天</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">✕</button>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+            ✕
+          </button>
         </div>
         <div className="flex border-b border-slate-200">
           <button
-            className={`flex-1 py-2 text-sm ${mode === 'direct' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500'}`}
-            onClick={() => setMode('direct')}
+            className={`flex-1 py-2 text-sm ${mode === "direct" ? "text-blue-600 border-b-2 border-blue-600" : "text-slate-500"}`}
+            onClick={() => setMode("direct")}
           >
             私聊
           </button>
           <button
-            className={`flex-1 py-2 text-sm ${mode === 'group' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-500'}`}
-            onClick={() => setMode('group')}
+            className={`flex-1 py-2 text-sm ${mode === "group" ? "text-blue-600 border-b-2 border-blue-600" : "text-slate-500"}`}
+            onClick={() => setMode("group")}
           >
             群聊
           </button>
         </div>
-        {mode === 'group' && (
+        {mode === "group" && (
           <div className="px-4 py-2 border-b border-slate-200">
             <input
               value={groupTitle}
@@ -103,7 +107,7 @@ export default function NewConversationModal({ onClose }: { onClose: () => void 
                 className="accent-blue-600"
               />
               <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-semibold text-slate-600">
-                {(m.name || '?').slice(0, 1)}
+                {(m.name || "?").slice(0, 1)}
               </div>
               <div>
                 <div className="text-sm font-medium text-slate-800">{m.name}</div>
@@ -113,10 +117,19 @@ export default function NewConversationModal({ onClose }: { onClose: () => void 
           ))}
         </div>
         <div className="px-4 py-3 border-t border-slate-200 flex justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded">取消</button>
+          <button
+            onClick={onClose}
+            className="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded"
+          >
+            取消
+          </button>
           <button
             onClick={create}
-            disabled={mode === 'direct' ? selectedIds.length !== 1 : (selectedIds.length < 1 || !groupTitle.trim())}
+            disabled={
+              mode === "direct"
+                ? selectedIds.length !== 1
+                : selectedIds.length < 1 || !groupTitle.trim()
+            }
             className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
           >
             创建
@@ -126,4 +139,3 @@ export default function NewConversationModal({ onClose }: { onClose: () => void 
     </div>
   );
 }
-

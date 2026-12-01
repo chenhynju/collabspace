@@ -12,8 +12,8 @@ import {
   BadRequestException,
   NotFoundException,
   ConflictException,
-} from '@nestjs/common';
-import { Request } from 'express';
+} from "@nestjs/common";
+import { Request } from "express";
 import {
   IsString,
   MinLength,
@@ -24,15 +24,15 @@ import {
   IsBoolean,
   IsEnum,
   ValidateIf,
-} from 'class-validator';
-import { MenuType, ShowHide, CommonStatus } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AuditService, BusinessType } from '../audit/audit.service';
+} from "class-validator";
+import { MenuType, ShowHide, CommonStatus } from "@prisma/client";
+import { PrismaService } from "../../prisma/prisma.service";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { RequirePermissions } from "../../common/decorators/permissions.decorator";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { AuditService, BusinessType } from "../audit/audit.service";
 
 interface MenuNode {
   id: string;
@@ -118,7 +118,7 @@ class MenuDto {
  * 菜单管理（平台全局表，无组织 RLS；访问完全由角色权限点控制）。
  * 写操作在 withOrg 事务内进行，使审计写入具备组织上下文。
  */
-@Controller('menus')
+@Controller("menus")
 @UseGuards(OrgContextGuard, PermissionsGuard)
 export class MenusController {
   constructor(
@@ -128,27 +128,24 @@ export class MenusController {
 
   /** 扁平列表（可按名称/状态过滤） */
   @Get()
-  @RequirePermissions('menu:list')
-  flat(
-    @Query('name') name?: string,
-    @Query('status') status?: CommonStatus,
-  ) {
+  @RequirePermissions("menu:list")
+  flat(@Query("name") name?: string, @Query("status") status?: CommonStatus) {
     return this.prisma.menu.findMany({
       where: {
         ...(name ? { name: { contains: name } } : {}),
         ...(status ? { status } : {}),
       },
-      orderBy: [{ parentId: 'asc' }, { orderNum: 'asc' }],
+      orderBy: [{ parentId: "asc" }, { orderNum: "asc" }],
     });
   }
 
   /** 菜单树（角色授权/导航/上级菜单选择用） */
-  @Get('tree')
-  @RequirePermissions('menu:list')
-  async tree(@Query('onlyNormal') onlyNormal?: string) {
+  @Get("tree")
+  @RequirePermissions("menu:list")
+  async tree(@Query("onlyNormal") onlyNormal?: string) {
     const menus = await this.prisma.menu.findMany({
-      where: onlyNormal === '1' ? { status: CommonStatus.NORMAL } : undefined,
-      orderBy: { orderNum: 'asc' },
+      where: onlyNormal === "1" ? { status: CommonStatus.NORMAL } : undefined,
+      orderBy: { orderNum: "asc" },
     });
 
     const map = new Map<string, MenuNode>();
@@ -179,16 +176,16 @@ export class MenusController {
     return roots;
   }
 
-  @Get(':id')
-  @RequirePermissions('menu:list')
-  async detail(@Param('id') id: string) {
+  @Get(":id")
+  @RequirePermissions("menu:list")
+  async detail(@Param("id") id: string) {
     const menu = await this.prisma.menu.findUnique({ where: { id } });
-    if (!menu) throw new NotFoundException({ code: 'NOT_FOUND', message: '菜单不存在' });
+    if (!menu) throw new NotFoundException({ code: "NOT_FOUND", message: "菜单不存在" });
     return menu;
   }
 
   @Post()
-  @RequirePermissions('menu:add')
+  @RequirePermissions("menu:add")
   create(
     @Body() dto: MenuDto,
     @CurrentOrg() org: OrgContext,
@@ -198,7 +195,8 @@ export class MenusController {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       if (dto.parentId) {
         const parent = await tx.menu.findUnique({ where: { id: dto.parentId } });
-        if (!parent) throw new BadRequestException({ code: 'MENU_PARENT_INVALID', message: '上级菜单不存在' });
+        if (!parent)
+          throw new BadRequestException({ code: "MENU_PARENT_INVALID", message: "上级菜单不存在" });
       }
       const menu = await tx.menu.create({
         data: {
@@ -215,30 +213,30 @@ export class MenusController {
           visible: dto.visible ?? ShowHide.SHOW,
           status: dto.status ?? CommonStatus.NORMAL,
           perms: dto.perms ?? null,
-          icon: dto.icon ?? '#',
+          icon: dto.icon ?? "#",
         },
       });
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '菜单管理',
+        title: "菜单管理",
         businessType: BusinessType.INSERT,
-        action: 'menu:add',
-        resourceType: 'Menu',
+        action: "menu:add",
+        resourceType: "Menu",
         resourceId: menu.id,
         after: { name: menu.name, type: menu.type },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
       return menu;
     });
   }
 
-  @Patch(':id')
-  @RequirePermissions('menu:edit')
+  @Patch(":id")
+  @RequirePermissions("menu:edit")
   async update(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Body() dto: Partial<MenuDto>,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
@@ -246,23 +244,35 @@ export class MenusController {
   ) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const existing = await tx.menu.findUnique({ where: { id } });
-      if (!existing) throw new NotFoundException({ code: 'NOT_FOUND', message: '菜单不存在' });
+      if (!existing) throw new NotFoundException({ code: "NOT_FOUND", message: "菜单不存在" });
 
       const newParentId = dto.parentId === undefined ? existing.parentId : dto.parentId;
       if (newParentId) {
         if (newParentId === id) {
-          throw new BadRequestException({ code: 'MENU_PARENT_SELF', message: '上级菜单不能选择自己' });
+          throw new BadRequestException({
+            code: "MENU_PARENT_SELF",
+            message: "上级菜单不能选择自己",
+          });
         }
         // 防环：新上级不能是自己的后代
         const descendants = await this.collectDescendants(tx, id);
         if (descendants.has(newParentId)) {
-          throw new BadRequestException({ code: 'MENU_PARENT_LOOP', message: '上级菜单不能选择自己的下级' });
+          throw new BadRequestException({
+            code: "MENU_PARENT_LOOP",
+            message: "上级菜单不能选择自己的下级",
+          });
         }
         const parent = await tx.menu.findUnique({ where: { id: newParentId } });
-        if (!parent) throw new BadRequestException({ code: 'MENU_PARENT_INVALID', message: '上级菜单不存在' });
+        if (!parent)
+          throw new BadRequestException({ code: "MENU_PARENT_INVALID", message: "上级菜单不存在" });
       }
 
-      const before = { name: existing.name, type: existing.type, perms: existing.perms, status: existing.status };
+      const before = {
+        name: existing.name,
+        type: existing.type,
+        perms: existing.perms,
+        status: existing.status,
+      };
       const menu = await tx.menu.update({
         where: { id },
         data: {
@@ -285,25 +295,25 @@ export class MenusController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '菜单管理',
+        title: "菜单管理",
         businessType: BusinessType.UPDATE,
-        action: 'menu:edit',
-        resourceType: 'Menu',
+        action: "menu:edit",
+        resourceType: "Menu",
         resourceId: id,
         before,
         after: { name: menu.name, type: menu.type, perms: menu.perms, status: menu.status },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'PATCH',
+        requestMethod: "PATCH",
       });
       return menu;
     });
   }
 
-  @Delete(':id')
-  @RequirePermissions('menu:remove')
+  @Delete(":id")
+  @RequirePermissions("menu:remove")
   async remove(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
@@ -311,24 +321,30 @@ export class MenusController {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const childCount = await tx.menu.count({ where: { parentId: id } });
       if (childCount > 0) {
-        throw new ConflictException({ code: 'MENU_HAS_CHILD', message: '存在子菜单，请先删除子菜单' });
+        throw new ConflictException({
+          code: "MENU_HAS_CHILD",
+          message: "存在子菜单，请先删除子菜单",
+        });
       }
       const refCount = await tx.roleMenu.count({ where: { menuId: id } });
       if (refCount > 0) {
-        throw new ConflictException({ code: 'MENU_IN_USE', message: '菜单已分配给角色，请先取消授权' });
+        throw new ConflictException({
+          code: "MENU_IN_USE",
+          message: "菜单已分配给角色，请先取消授权",
+        });
       }
       await tx.menu.delete({ where: { id } });
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '菜单管理',
+        title: "菜单管理",
         businessType: BusinessType.DELETE,
-        action: 'menu:remove',
-        resourceType: 'Menu',
+        action: "menu:remove",
+        resourceType: "Menu",
         resourceId: id,
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'DELETE',
+        requestMethod: "DELETE",
       });
       return { deleted: true, id };
     });

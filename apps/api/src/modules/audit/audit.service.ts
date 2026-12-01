@@ -1,7 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
-import type { TxClient } from '../../prisma/prisma.service';
-import { PrismaService } from '../../prisma/prisma.service';
-import { maskSensitive, normalizeForJson } from '../../common/util/mask';
+import { Injectable, Logger } from "@nestjs/common";
+import type { TxClient } from "../../prisma/prisma.service";
+import { PrismaService } from "../../prisma/prisma.service";
+import { maskSensitive, normalizeForJson } from "../../common/util/mask";
 
 /** 操作日志状态：0 正常，1 异常（schema 中为 Int） */
 export enum OperLogStatus {
@@ -64,9 +64,13 @@ export class AuditService {
           resourceType: input.resourceType,
           resourceId: input.resourceId ?? null,
           beforeValue:
-            input.before === undefined ? undefined : (maskSensitive(normalizeForJson(input.before)) as any),
+            input.before === undefined
+              ? undefined
+              : (maskSensitive(normalizeForJson(input.before)) as any),
           afterValue:
-            input.after === undefined ? undefined : (maskSensitive(normalizeForJson(input.after)) as any),
+            input.after === undefined
+              ? undefined
+              : (maskSensitive(normalizeForJson(input.after)) as any),
           traceId: input.traceId,
           ip: input.ip ?? null,
           status: input.status ?? OperLogStatus.SUCCESS,

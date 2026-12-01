@@ -1,4 +1,13 @@
-import { IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import {
+  IsArray,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from "class-validator";
 
 export class CreateDirectDto {
   @IsString()
@@ -26,10 +35,10 @@ export class AddMembersDto {
 
 export class SendMessageDto {
   @IsOptional()
-  @IsUUID('4')
+  @IsUUID("4")
   requestId?: string;
-  @IsIn(['TEXT', 'IMAGE', 'FILE'])
-  type!: 'TEXT' | 'IMAGE' | 'FILE';
+  @IsIn(["TEXT", "IMAGE", "FILE"])
+  type!: "TEXT" | "IMAGE" | "FILE";
 
   @IsString()
   @MaxLength(4000)

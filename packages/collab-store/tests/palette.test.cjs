@@ -22,8 +22,23 @@ function drawing() {
   return d;
 }
 test("catalog entries have distinct supported types and keep the bounded schema", () => {
-  assert.equal(shapeCatalog.length, 8);
-  assert.equal(new Set(shapeCatalog.map((s) => s.type)).size, 8);
+  const { boardShape } = require("@collabspace/protocol");
+  assert.ok(shapeCatalog.length > 0, "catalog must not be empty");
+  // 目录类型必须唯一，且逐个落在协议 boardShape 白名单内（数量随目录演进，不写死）
+  assert.equal(new Set(shapeCatalog.map((s) => s.type)).size, shapeCatalog.length);
+  for (const s of shapeCatalog) assert.ok(s.label && s.group, `catalog entry ${s.type} needs label/group`);
+  for (const s of shapeCatalog)
+    assert.doesNotThrow(
+      () =>
+        boardShape.parse({
+          type: s.type,
+          geometry: { x: 20, y: 30, w: 180, h: 120 },
+          text: s.label,
+          fill: "#dbeafe",
+          order: 1,
+        }),
+      `catalog type ${s.type} must be accepted by boardShape`,
+    );
   const d = drawing();
   validateBoard(d.getMap("shapes").toJSON());
   assert.throws(() =>
@@ -63,13 +78,8 @@ test(
       await s.version(ctx, b.id, { id, name: "Catalog" });
       const copy = await s.restore(ctx, b.id, id, { id: randomUUID() });
       await assert.rejects(s.detail(peer, copy.id), { code: "NOT_FOUND" });
-      const state = materialize(
-        Buffer.from((await s.sync(ctx, copy.id, "AA==")).update, "base64"),
-      );
-      assert.deepEqual(
-        state.getMap("shapes").toJSON(),
-        d.getMap("shapes").toJSON(),
-      );
+      const state = materialize(Buffer.from((await s.sync(ctx, copy.id, "AA==")).update, "base64"));
+      assert.deepEqual(state.getMap("shapes").toJSON(), d.getMap("shapes").toJSON());
       state.destroy();
     } finally {
       d.destroy();

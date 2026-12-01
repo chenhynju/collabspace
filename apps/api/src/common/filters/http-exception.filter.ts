@@ -5,9 +5,9 @@ import {
   HttpException,
   HttpStatus,
   Logger,
-} from '@nestjs/common';
-import type { Request, Response } from 'express';
-import { TRACE_ID_HEADER } from '../middleware/trace-id.middleware';
+} from "@nestjs/common";
+import type { Request, Response } from "express";
+import { TRACE_ID_HEADER } from "../middleware/trace-id.middleware";
 
 export interface ApiError {
   code: string;
@@ -25,29 +25,32 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
-    const traceId = (request.headers[TRACE_ID_HEADER] as string) || 'unknown';
+    const traceId = (request.headers[TRACE_ID_HEADER] as string) || "unknown";
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
-    let code = 'INTERNAL_ERROR';
-    let message = 'Internal server error';
+    let code = "INTERNAL_ERROR";
+    let message = "Internal server error";
     let retryable = false;
     let details: Record<string, any> | undefined;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
       const res = exception.getResponse();
-      if (typeof res === 'string') {
+      if (typeof res === "string") {
         message = res;
-      } else if (typeof res === 'object') {
+      } else if (typeof res === "object") {
         const r = res as any;
         code = r.code || this.statusToCode(status);
         message = r.message || exception.message;
         retryable = !!r.retryable;
         details = r.details;
       }
-      if (!code || code === 'INTERNAL_ERROR') code = this.statusToCode(status);
+      if (!code || code === "INTERNAL_ERROR") code = this.statusToCode(status);
     } else {
-      this.logger.error(`Unhandled exception: ${(exception as Error)?.message}`, (exception as Error)?.stack);
+      this.logger.error(
+        `Unhandled exception: ${(exception as Error)?.message}`,
+        (exception as Error)?.stack,
+      );
     }
 
     const body: ApiError = {
@@ -63,14 +66,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
   private statusToCode(status: number): string {
     const map: Record<number, string> = {
-      400: 'BAD_REQUEST',
-      401: 'UNAUTHORIZED',
-      403: 'FORBIDDEN',
-      404: 'NOT_FOUND',
-      409: 'CONFLICT',
-      410: 'GONE',
-      429: 'RATE_LIMITED',
-      500: 'INTERNAL_ERROR',
+      400: "BAD_REQUEST",
+      401: "UNAUTHORIZED",
+      403: "FORBIDDEN",
+      404: "NOT_FOUND",
+      409: "CONFLICT",
+      410: "GONE",
+      429: "RATE_LIMITED",
+      500: "INTERNAL_ERROR",
     };
     return map[status] || `HTTP_${status}`;
   }

@@ -7,27 +7,27 @@ import {
   HttpException,
   HttpStatus,
   Logger,
-} from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
-import * as bcrypt from 'bcryptjs';
-import { createHash } from 'crypto';
-import { nanoid } from 'nanoid';
-import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
-import { RegisterDto } from './dto/register.dto';
-import {credentialVersion} from './credential-version';
-import {requireJwtSecret} from './jwt-secret';
-import {LoginThrottle} from './login-throttle';
-import {ChangePasswordDto} from './dto/change-password.dto';
-import { LoginDto } from './dto/login.dto';
-import { OAuthService } from './oauth.service';
-import { ProvisioningService } from '../provisioning/provisioning.service';
-import { AuditService, BusinessType } from '../audit/audit.service';
-import {InvitationsService} from '../invitations/invitations.service';
-import { MailService } from '../mail/mail.service';
+} from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import { ConfigService } from "@nestjs/config";
+import * as bcrypt from "bcryptjs";
+import { createHash } from "crypto";
+import { nanoid } from "nanoid";
+import { Prisma } from "@prisma/client";
+import { PrismaService } from "../../prisma/prisma.service";
+import { RegisterDto } from "./dto/register.dto";
+import { credentialVersion } from "./credential-version";
+import { requireJwtSecret } from "./jwt-secret";
+import { LoginThrottle } from "./login-throttle";
+import { ChangePasswordDto } from "./dto/change-password.dto";
+import { LoginDto } from "./dto/login.dto";
+import { OAuthService } from "./oauth.service";
+import { ProvisioningService } from "../provisioning/provisioning.service";
+import { AuditService, BusinessType } from "../audit/audit.service";
+import { InvitationsService } from "../invitations/invitations.service";
+import { MailService } from "../mail/mail.service";
 
-type ProviderKey = 'google' | 'github';
+type ProviderKey = "google" | "github";
 
 @Injectable()
 export class AuthService {
@@ -48,15 +48,19 @@ export class AuthService {
 
   /** 邮箱注册：创建用户 + 开通组织（克隆角色/根部门/免费套餐），注册人为 OWNER */
   async register(dto: RegisterDto, meta: RequestMeta) {
-    dto.email=dto.email.trim().toLowerCase();
-    if(dto.inviteToken) await this.invitations.validateRegistration(dto.inviteToken,dto.email);
-    const exists = await this.prisma.user.findFirst({ where: { email: {equals:dto.email,mode:'insensitive'} } });
+    dto.email = dto.email.trim().toLowerCase();
+    if (dto.inviteToken) await this.invitations.validateRegistration(dto.inviteToken, dto.email);
+    const exists = await this.prisma.user.findFirst({
+      where: { email: { equals: dto.email, mode: "insensitive" } },
+    });
     if (exists) {
-      throw new ConflictException({ code: 'EMAIL_EXISTS', message: '该邮箱已注册' });
+      throw new ConflictException({ code: "EMAIL_EXISTS", message: "该邮箱已注册" });
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
-    const orgName = dto.inviteToken ? `${dto.name} 的个人空间` : dto.organizationName?.trim() || `${dto.name} 的组织`;
+    const orgName = dto.inviteToken
+      ? `${dto.name} 的个人空间`
+      : dto.organizationName?.trim() || `${dto.name} 的组织`;
 
     const result = await this.prisma.provision(async (tx) => {
       const u = await tx.user.create({
@@ -73,26 +77,26 @@ export class AuthService {
       const dept = await this.provisioning.createRootDept(tx, org.id, org.name, u.id);
 
       const membership = await tx.membership.create({
-        data: { organizationId: org.id, userId: u.id, deptId: dept.id, status: 'ACTIVE' },
+        data: { organizationId: org.id, userId: u.id, deptId: dept.id, status: "ACTIVE" },
       });
       await tx.membershipRole.create({
-        data: { membershipId: membership.id, roleId: roleMap.get('OWNER')! },
+        data: { membershipId: membership.id, roleId: roleMap.get("OWNER")! },
       });
 
-      await this.provisioning.applyPlan(tx, org.id, 'FREE', 1);
+      await this.provisioning.applyPlan(tx, org.id, "FREE", 1);
 
       await this.audit.record(tx, {
         organizationId: org.id,
         actorId: u.id,
-        title: '组织注册',
+        title: "组织注册",
         businessType: BusinessType.INSERT,
-        action: 'auth:register',
-        resourceType: 'Organization',
+        action: "auth:register",
+        resourceType: "Organization",
         resourceId: org.id,
         after: { organizationName: org.name, owner: u.email },
         traceId: meta.traceId,
         ip: meta.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
 
       return { u, org };
@@ -103,7 +107,7 @@ export class AuthService {
       username: result.u.email,
       ip: meta.ip,
       status: 0,
-      msg: 'register',
+      msg: "register",
     });
 
     // 是否要求邮箱验证由系统参数 sys.account.emailVerify 控制；
@@ -120,7 +124,7 @@ export class AuthService {
         ...(await this.issueToken(result.u)),
       };
     }
-    const issued = await this.issueVerification(result.u,dto.inviteToken);
+    const issued = await this.issueVerification(result.u, dto.inviteToken);
     return {
       email: result.u.email,
       requireEmailVerification: true,
@@ -132,14 +136,14 @@ export class AuthService {
   /** 读取系统参数 sys.account.emailVerify，缺省视为 true（安全默认） */
   private async isEmailVerifyRequired(): Promise<boolean> {
     const cfg = await this.prisma.config.findUnique({
-      where: { key: 'sys.account.emailVerify' },
+      where: { key: "sys.account.emailVerify" },
     });
-    return cfg ? cfg.value !== 'false' : true;
+    return cfg ? cfg.value !== "false" : true;
   }
 
   /** 验证邮箱：凭邮件中的 token 置位 emailVerifiedAt，验证通过后直接登录 */
   async verifyEmail(rawToken: string) {
-    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const tokenHash = createHash("sha256").update(rawToken).digest("hex");
 
     const record = await this.prisma.withEmailVerifyLookup((tx) =>
       tx.emailVerificationToken.findUnique({
@@ -150,14 +154,14 @@ export class AuthService {
 
     if (!record || record.consumedAt) {
       throw new BadRequestException({
-        code: 'TOKEN_INVALID',
-        message: '验证链接无效或已使用，请重新获取',
+        code: "TOKEN_INVALID",
+        message: "验证链接无效或已使用，请重新获取",
       });
     }
     if (record.expiresAt < new Date()) {
       throw new BadRequestException({
-        code: 'TOKEN_EXPIRED',
-        message: '验证链接已过期，请重新获取',
+        code: "TOKEN_EXPIRED",
+        message: "验证链接已过期，请重新获取",
       });
     }
 
@@ -175,9 +179,9 @@ export class AuthService {
     await this.audit.loginLog({
       userId: user.id,
       username: user.email,
-      ip: '',
+      ip: "",
       status: 0,
-      msg: 'email verified',
+      msg: "email verified",
     });
     return this.issueToken(user);
   }
@@ -192,15 +196,15 @@ export class AuthService {
     const latest = await this.prisma.withUser(user.id, (tx) =>
       tx.emailVerificationToken.findFirst({
         where: { userId: user.id },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
       }),
     );
 
     if (latest && Date.now() - latest.createdAt.getTime() < 60_000) {
       throw new HttpException(
         {
-          code: 'RESEND_RATE_LIMIT',
-          message: '发送过于频繁，请 1 分钟后再试',
+          code: "RESEND_RATE_LIMIT",
+          message: "发送过于频繁，请 1 分钟后再试",
         },
         HttpStatus.TOO_MANY_REQUESTS,
       );
@@ -211,9 +215,12 @@ export class AuthService {
   }
 
   /** 生成验证凭证（sha256 哈希入库，原始值只出现在邮件链接中）并发信 */
-  private async issueVerification(user: { id: string; email: string; name: string }, invitation?:string) {
+  private async issueVerification(
+    user: { id: string; email: string; name: string },
+    invitation?: string,
+  ) {
     const rawToken = nanoid(32);
-    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const tokenHash = createHash("sha256").update(rawToken).digest("hex");
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     await this.prisma.withUser(user.id, (tx) =>
@@ -222,17 +229,15 @@ export class AuthService {
       }),
     );
 
-    const webUrl = this.config.get<string>('WEB_URL') ?? 'http://localhost:3000';
-    const url = `${webUrl}/verify-email?token=${rawToken}${invitation?'&invitation='+encodeURIComponent(invitation):''}`;
+    const webUrl = this.config.get<string>("WEB_URL") ?? "http://localhost:3000";
+    const url = `${webUrl}/verify-email?token=${rawToken}${invitation ? "&invitation=" + encodeURIComponent(invitation) : ""}`;
 
     try {
       const res = await this.mail.sendVerificationEmail(user.email, url, user.name);
       return { sent: true, provider: res.provider };
     } catch (e) {
-      this.logger.error(
-        `验证邮件发送失败 userId=${user.id}: ${(e as Error).message}`,
-      );
-      return { sent: false, provider: 'none' as const };
+      this.logger.error(`验证邮件发送失败 userId=${user.id}: ${(e as Error).message}`);
+      return { sent: false, provider: "none" as const };
     }
   }
 
@@ -249,15 +254,15 @@ export class AuthService {
     const latest = await this.prisma.withUser(user.id, (tx) =>
       tx.passwordResetToken.findFirst({
         where: { userId: user.id },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
       }),
     );
 
     if (latest && Date.now() - latest.createdAt.getTime() < 60_000) {
       throw new HttpException(
         {
-          code: 'RESEND_RATE_LIMIT',
-          message: '发送过于频繁，请 1 分钟后再试',
+          code: "RESEND_RATE_LIMIT",
+          message: "发送过于频繁，请 1 分钟后再试",
         },
         HttpStatus.TOO_MANY_REQUESTS,
       );
@@ -269,7 +274,7 @@ export class AuthService {
 
   /** 重置密码：校验链接后写入新密码并直接登录 */
   async resetPassword(rawToken: string, newPassword: string) {
-    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const tokenHash = createHash("sha256").update(rawToken).digest("hex");
 
     const record = await this.prisma.withPasswordResetLookup((tx) =>
       tx.passwordResetToken.findUnique({
@@ -280,20 +285,20 @@ export class AuthService {
 
     if (!record || record.consumedAt) {
       throw new BadRequestException({
-        code: 'TOKEN_INVALID',
-        message: '重置链接无效或已使用，请重新获取',
+        code: "TOKEN_INVALID",
+        message: "重置链接无效或已使用，请重新获取",
       });
     }
     if (record.expiresAt < new Date()) {
       throw new BadRequestException({
-        code: 'TOKEN_EXPIRED',
-        message: '重置链接已过期，请重新获取',
+        code: "TOKEN_EXPIRED",
+        message: "重置链接已过期，请重新获取",
       });
     }
-    if (record.user.status === 'DISABLED') {
+    if (record.user.status === "DISABLED") {
       throw new ForbiddenException({
-        code: 'ACCOUNT_DISABLED',
-        message: '账号已停用，无法重置密码',
+        code: "ACCOUNT_DISABLED",
+        message: "账号已停用，无法重置密码",
       });
     }
 
@@ -312,45 +317,123 @@ export class AuthService {
     await this.audit.loginLog({
       userId: user.id,
       username: user.email,
-      ip: '',
+      ip: "",
       status: 0,
-      msg: 'password reset',
+      msg: "password reset",
     });
     return this.issueToken(user);
   }
 
   /** Authenticated self-service only; no target user ID is accepted from the client. */
-  async changePassword(userId:string,dto:ChangePasswordDto,meta:RequestMeta){
-    if(dto.newPassword!==dto.confirmPassword)throw new BadRequestException({code:'PASSWORD_MISMATCH',message:'两次输入的新密码不一致'});
-    if(Buffer.byteLength(dto.newPassword,'utf8')>72||Buffer.byteLength(dto.currentPassword,'utf8')>72)throw new BadRequestException({code:'PASSWORD_TOO_LONG',message:'密码的UTF-8长度最多72字节'});
-    if(dto.newPassword===dto.currentPassword)throw new BadRequestException({code:'PASSWORD_UNCHANGED',message:'新密码不能与当前密码相同'});
-    const failures=await this.prisma.loginLog.count({where:{userId,status:1,msg:'password change failed',createdAt:{gte:new Date(Date.now()-15*60*1000)}}});
-    if(failures>=5)throw new HttpException({code:'PASSWORD_RATE_LIMIT',message:'尝试过于频繁，请15分钟后重试'},HttpStatus.TOO_MANY_REQUESTS);
-    const user=await this.prisma.user.findUnique({where:{id:userId}});
-    if(!user||user.status!=='NORMAL'||!user.passwordHash)throw new ForbiddenException({code:'PASSWORD_NOT_AVAILABLE',message:'当前账号无法通过旧密码修改，请使用密码重置流程'});
-    if(!await bcrypt.compare(dto.currentPassword,user.passwordHash)){await this.audit.loginLog({userId,username:user.email,ip:meta.ip,status:1,msg:'password change failed'});throw new BadRequestException({code:'CURRENT_PASSWORD_INVALID',message:'当前密码错误'});}
-    const passwordHash=await bcrypt.hash(dto.newPassword,12);
-    await this.prisma.withUser(userId,async tx=>{
-      const changed=await tx.user.updateMany({where:{id:userId,status:'NORMAL',passwordHash:user.passwordHash},data:{passwordHash}});
-      if(changed.count!==1)throw new ConflictException({code:'CREDENTIALS_CHANGED',message:'密码已发生变化，请重新登录后重试'});
-      await tx.passwordResetToken.updateMany({where:{userId,consumedAt:null},data:{consumedAt:new Date()}});
-      const memberships=await tx.membership.findMany({where:{userId},select:{organizationId:true}});
-      const [tables]=await tx.$queryRaw<Array<{tickets:string|null;office:string|null}>>`SELECT to_regclass('collab_ticket')::text AS tickets,to_regclass('collab_office')::text AS office`;
-      for(const member of memberships){
-        const org=member.organizationId;await tx.$executeRaw`SELECT set_config('app.current_org_id', ${org}, true)`;
-        if(tables.tickets)await tx.$executeRaw`DELETE FROM collab_ticket WHERE organization_id=${org} AND user_id=${userId}`;
-        if(tables.office)await tx.$executeRaw`UPDATE collab_office_lease SET expires_at=now()-interval '1 second' WHERE organization_id=${org} AND user_id=${userId} AND expires_at>now()`;
-        await this.audit.record(tx,{organizationId:org,actorId:userId,title:'修改登录密码',businessType:BusinessType.UPDATE,action:'auth:change-password',resourceType:'User',resourceId:userId,before:{passwordConfigured:true},after:{passwordChanged:true},traceId:meta.traceId,ip:meta.ip,requestMethod:'POST'});
-      }
-      await tx.loginLog.create({data:{userId,username:user.email,ip:meta.ip,status:0,msg:'password changed; trace='+meta.traceId}});
+  async changePassword(userId: string, dto: ChangePasswordDto, meta: RequestMeta) {
+    if (dto.newPassword !== dto.confirmPassword)
+      throw new BadRequestException({
+        code: "PASSWORD_MISMATCH",
+        message: "两次输入的新密码不一致",
+      });
+    if (
+      Buffer.byteLength(dto.newPassword, "utf8") > 72 ||
+      Buffer.byteLength(dto.currentPassword, "utf8") > 72
+    )
+      throw new BadRequestException({
+        code: "PASSWORD_TOO_LONG",
+        message: "密码的UTF-8长度最多72字节",
+      });
+    if (dto.newPassword === dto.currentPassword)
+      throw new BadRequestException({
+        code: "PASSWORD_UNCHANGED",
+        message: "新密码不能与当前密码相同",
+      });
+    const failures = await this.prisma.loginLog.count({
+      where: {
+        userId,
+        status: 1,
+        msg: "password change failed",
+        createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) },
+      },
     });
-    return {ok:true,reauthenticate:true};
+    if (failures >= 5)
+      throw new HttpException(
+        { code: "PASSWORD_RATE_LIMIT", message: "尝试过于频繁，请15分钟后重试" },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.status !== "NORMAL" || !user.passwordHash)
+      throw new ForbiddenException({
+        code: "PASSWORD_NOT_AVAILABLE",
+        message: "当前账号无法通过旧密码修改，请使用密码重置流程",
+      });
+    if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) {
+      await this.audit.loginLog({
+        userId,
+        username: user.email,
+        ip: meta.ip,
+        status: 1,
+        msg: "password change failed",
+      });
+      throw new BadRequestException({ code: "CURRENT_PASSWORD_INVALID", message: "当前密码错误" });
+    }
+    const passwordHash = await bcrypt.hash(dto.newPassword, 12);
+    await this.prisma.withUser(userId, async (tx) => {
+      const changed = await tx.user.updateMany({
+        where: { id: userId, status: "NORMAL", passwordHash: user.passwordHash },
+        data: { passwordHash },
+      });
+      if (changed.count !== 1)
+        throw new ConflictException({
+          code: "CREDENTIALS_CHANGED",
+          message: "密码已发生变化，请重新登录后重试",
+        });
+      await tx.passwordResetToken.updateMany({
+        where: { userId, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+      const memberships = await tx.membership.findMany({
+        where: { userId },
+        select: { organizationId: true },
+      });
+      const [tables] = await tx.$queryRaw<
+        Array<{ tickets: string | null; office: string | null }>
+      >`SELECT to_regclass('collab_ticket')::text AS tickets,to_regclass('collab_office')::text AS office`;
+      for (const member of memberships) {
+        const org = member.organizationId;
+        await tx.$executeRaw`SELECT set_config('app.current_org_id', ${org}, true)`;
+        if (tables.tickets)
+          await tx.$executeRaw`DELETE FROM collab_ticket WHERE organization_id=${org} AND user_id=${userId}`;
+        if (tables.office)
+          await tx.$executeRaw`UPDATE collab_office_lease SET expires_at=now()-interval '1 second' WHERE organization_id=${org} AND user_id=${userId} AND expires_at>now()`;
+        await this.audit.record(tx, {
+          organizationId: org,
+          actorId: userId,
+          title: "修改登录密码",
+          businessType: BusinessType.UPDATE,
+          action: "auth:change-password",
+          resourceType: "User",
+          resourceId: userId,
+          before: { passwordConfigured: true },
+          after: { passwordChanged: true },
+          traceId: meta.traceId,
+          ip: meta.ip,
+          requestMethod: "POST",
+        });
+      }
+      await tx.loginLog.create({
+        data: {
+          userId,
+          username: user.email,
+          ip: meta.ip,
+          status: 0,
+          msg: "password changed; trace=" + meta.traceId,
+        },
+      });
+    });
+    return { ok: true, reauthenticate: true };
   }
 
   /** 生成密码重置凭证（sha256 哈希入库）并发信 */
   private async issuePasswordReset(user: { id: string; email: string; name: string }) {
     const rawToken = nanoid(32);
-    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const tokenHash = createHash("sha256").update(rawToken).digest("hex");
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
     await this.prisma.withUser(user.id, (tx) =>
@@ -359,17 +442,15 @@ export class AuthService {
       }),
     );
 
-    const webUrl = this.config.get<string>('WEB_URL') ?? 'http://localhost:3000';
+    const webUrl = this.config.get<string>("WEB_URL") ?? "http://localhost:3000";
     const url = `${webUrl}/reset-password?token=${rawToken}`;
 
     try {
       const res = await this.mail.sendPasswordResetEmail(user.email, url, user.name);
       return { sent: true, provider: res.provider };
     } catch (e) {
-      this.logger.error(
-        `重置邮件发送失败 userId=${user.id}: ${(e as Error).message}`,
-      );
-      return { sent: false, provider: 'none' as const };
+      this.logger.error(`重置邮件发送失败 userId=${user.id}: ${(e as Error).message}`);
+      return { sent: false, provider: "none" as const };
     }
   }
 
@@ -386,11 +467,11 @@ export class AuthService {
         username: dto.email,
         ip: meta.ip,
         status: 1,
-        msg: 'invalid credentials',
+        msg: "invalid credentials",
       });
       throw new UnauthorizedException({
-        code: 'INVALID_CREDENTIALS',
-        message: '邮箱或密码错误',
+        code: "INVALID_CREDENTIALS",
+        message: "邮箱或密码错误",
       });
     }
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
@@ -401,20 +482,20 @@ export class AuthService {
         username: dto.email,
         ip: meta.ip,
         status: 1,
-        msg: 'bad password',
+        msg: "bad password",
       });
       throw new UnauthorizedException({
-        code: 'INVALID_CREDENTIALS',
-        message: '邮箱或密码错误',
+        code: "INVALID_CREDENTIALS",
+        message: "邮箱或密码错误",
       });
     }
-    if (user.status === 'DISABLED') {
-      throw new UnauthorizedException({ code: 'ACCOUNT_DISABLED', message: '账号已停用' });
+    if (user.status === "DISABLED") {
+      throw new UnauthorizedException({ code: "ACCOUNT_DISABLED", message: "账号已停用" });
     }
     if (!user.emailVerifiedAt && (await this.isEmailVerifyRequired())) {
       throw new ForbiddenException({
-        code: 'EMAIL_NOT_VERIFIED',
-        message: '邮箱尚未验证，请先查收验证邮件完成验证',
+        code: "EMAIL_NOT_VERIFIED",
+        message: "邮箱尚未验证，请先查收验证邮件完成验证",
       });
     }
 
@@ -423,7 +504,7 @@ export class AuthService {
       username: user.email,
       ip: meta.ip,
       status: 0,
-      msg: 'login',
+      msg: "login",
     });
     this.loginThrottle.recordSuccess(throttleKey);
     return this.issueToken(user);
@@ -435,13 +516,13 @@ export class AuthService {
   }
 
   getEnabledOAuthProviders() {
-    return { google: this.oauth.isEnabled('google'), github: this.oauth.isEnabled('github') };
+    return { google: this.oauth.isEnabled("google"), github: this.oauth.isEnabled("github") };
   }
 
   /** OAuth 回调：code 换资料，查找/创建用户；新用户开通个人组织 */
   async handleOAuthCallback(provider: ProviderKey, code: string, state: string, binding: string) {
     const profile = await this.oauth.exchangeCode(provider, code, state, binding);
-    const providerEnum = provider === 'google' ? 'GOOGLE' : 'GITHUB';
+    const providerEnum = provider === "google" ? "GOOGLE" : "GITHUB";
 
     const user = await this.prisma.provision(async (tx) => {
       const existing = await tx.userOAuth.findUnique({
@@ -456,16 +537,14 @@ export class AuthService {
         return existing.user;
       }
 
-      let u = profile.email
-        ? await tx.user.findUnique({ where: { email: profile.email } })
-        : null;
+      let u = profile.email ? await tx.user.findUnique({ where: { email: profile.email } }) : null;
 
       if (!u) {
         u = await tx.user.create({
           data: {
             email: profile.email || `${profile.id}@${provider}.oauth`,
             passwordHash: null,
-            name: profile.name || profile.email || 'OAuth User',
+            name: profile.name || profile.email || "OAuth User",
             avatarUrl: profile.avatarUrl,
             emailVerifiedAt: new Date(),
           },
@@ -477,12 +556,12 @@ export class AuthService {
         const roleMap = await this.provisioning.cloneTemplateRoles(tx, org.id);
         const dept = await this.provisioning.createRootDept(tx, org.id, orgName, u.id);
         const membership = await tx.membership.create({
-          data: { organizationId: org.id, userId: u.id, deptId: dept.id, status: 'ACTIVE' },
+          data: { organizationId: org.id, userId: u.id, deptId: dept.id, status: "ACTIVE" },
         });
         await tx.membershipRole.create({
-          data: { membershipId: membership.id, roleId: roleMap.get('OWNER')! },
+          data: { membershipId: membership.id, roleId: roleMap.get("OWNER")! },
         });
-        await this.provisioning.applyPlan(tx, org.id, 'FREE', 1);
+        await this.provisioning.applyPlan(tx, org.id, "FREE", 1);
       }
 
       await tx.userOAuth.create({
@@ -497,23 +576,38 @@ export class AuthService {
       return u;
     });
 
-    if(user.status!=='NORMAL')throw new ForbiddenException({code:'USER_DISABLED',message:'账号不可用'});
+    if (user.status !== "NORMAL")
+      throw new ForbiddenException({ code: "USER_DISABLED", message: "账号不可用" });
     return this.issueToken(user);
   }
 
-  oauthHandoff(result:any,binding:string){return this.oauth.handoff(result,binding);}
-  oauthRedeem(code:string,binding:string){return this.oauth.redeem(code,binding);}
+  oauthHandoff(result: any, binding: string) {
+    return this.oauth.handoff(result, binding);
+  }
+  oauthRedeem(code: string, binding: string) {
+    return this.oauth.redeem(code, binding);
+  }
 
-  private issueToken(user: { id: string; email: string; name: string; passwordHash:string|null }) {
+  private issueToken(user: {
+    id: string;
+    email: string;
+    name: string;
+    passwordHash: string | null;
+  }) {
     const secret = requireJwtSecret(this.config);
-    const payload = { sub: user.id, email: user.email, name: user.name, pwd:credentialVersion(user.passwordHash,secret) };
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      name: user.name,
+      pwd: credentialVersion(user.passwordHash, secret),
+    };
     const accessToken = this.jwt.sign(payload, {
       secret,
-      expiresIn: this.config.get('JWT_ACCESS_EXPIRES_IN', '7d'),
+      expiresIn: this.config.get("JWT_ACCESS_EXPIRES_IN", "7d"),
     });
     return {
       accessToken,
-      tokenType: 'Bearer',
+      tokenType: "Bearer",
       user: { id: user.id, email: user.email, name: user.name },
     };
   }
@@ -522,9 +616,9 @@ export class AuthService {
     return (
       s
         .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '')
-        .slice(0, 40) || 'org'
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "")
+        .slice(0, 40) || "org"
     );
   }
 
@@ -542,7 +636,7 @@ export class AuthService {
       slug = `${base}-${i}`;
     }
     if (taken.has(slug)) {
-      throw new ConflictException({ code: 'SLUG_EXHAUSTED', message: '无法生成唯一组织标识' });
+      throw new ConflictException({ code: "SLUG_EXHAUSTED", message: "无法生成唯一组织标识" });
     }
     return tx.organization.create({ data: { name, slug } });
   }

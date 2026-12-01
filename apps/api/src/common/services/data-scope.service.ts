@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import type { TxClient } from '../../prisma/prisma.service';
-import type { OrgContext } from '../decorators/current-org.decorator';
+import { Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import type { TxClient } from "../../prisma/prisma.service";
+import type { OrgContext } from "../decorators/current-org.decorator";
 
 /**
  * 数据权限（对齐 RuoYi DataScopeAspect）：
@@ -18,7 +18,7 @@ export class DataScopeService {
     orgContext: OrgContext,
     currentUserId: string,
   ): Promise<Prisma.MembershipWhereInput> {
-    if (orgContext.dataScopes.includes('ALL')) {
+    if (orgContext.dataScopes.includes("ALL")) {
       return {};
     }
 
@@ -33,14 +33,18 @@ export class DataScopeService {
 
     for (const mr of membershipWithRoles?.roles ?? []) {
       const scope = mr.role.dataScope;
-      if (scope === 'SELF') {
+      if (scope === "SELF") {
         ors.push({ userId: currentUserId });
-      } else if (scope === 'DEPT' && orgContext.deptId) {
+      } else if (scope === "DEPT" && orgContext.deptId) {
         ors.push({ deptId: orgContext.deptId });
-      } else if (scope === 'DEPT_AND_CHILD' && orgContext.deptId) {
-        const deptIds = await this.deptAndChildIds(tx, orgContext.organizationId, orgContext.deptId);
+      } else if (scope === "DEPT_AND_CHILD" && orgContext.deptId) {
+        const deptIds = await this.deptAndChildIds(
+          tx,
+          orgContext.organizationId,
+          orgContext.deptId,
+        );
         ors.push({ deptId: { in: deptIds } });
-      } else if (scope === 'CUSTOM') {
+      } else if (scope === "CUSTOM") {
         for (const rd of mr.role.depts) customDeptIds.add(rd.deptId);
       }
     }

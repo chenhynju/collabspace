@@ -9,8 +9,7 @@ export const to64 = (bytes: Uint8Array) => {
     out += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(out);
 };
-export const from64 = (s: string) =>
-  Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export const from64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 type Pending = { updateId: string; update: string };
 export class DocumentProvider {
@@ -53,15 +52,24 @@ export class DocumentProvider {
     this.emit();
   }
   private revokeImages() {
-    window.dispatchEvent(new CustomEvent('collabspace:document-revoked',{detail:{org:this.org,docId:this.docId}}));
-    if(!this.db)return;
-    const tx=this.db.transaction('data','readwrite'),store=tx.objectStore('data');
-    const r=store.openCursor();r.onsuccess=()=>{const cursor=r.result;if(!cursor)return;if(String(cursor.key).startsWith('image:'))cursor.delete();cursor.continue();};
+    window.dispatchEvent(
+      new CustomEvent("collabspace:document-revoked", {
+        detail: { org: this.org, docId: this.docId },
+      }),
+    );
+    if (!this.db) return;
+    const tx = this.db.transaction("data", "readwrite"),
+      store = tx.objectStore("data");
+    const r = store.openCursor();
+    r.onsuccess = () => {
+      const cursor = r.result;
+      if (!cursor) return;
+      if (String(cursor.key).startsWith("image:")) cursor.delete();
+      cursor.continue();
+    };
   }
   get saved() {
-    return (
-      this.synced && !this.pending.size && this.status === "已保存到服务器"
-    );
+    return this.synced && !this.pending.size && this.status === "已保存到服务器";
   }
   get writable() {
     return !this.blocked && ["OWNER", "EDITOR"].includes(this.role);
@@ -123,17 +131,12 @@ export class DocumentProvider {
     this.queue = this.queue
       .then(async () => {
         await this.persist();
-        if (
-          [...this.pending.values()].reduce((n, p) => n + p.update.length, 0) >
-          5 * 1024 * 1024
-        ) {
+        if ([...this.pending.values()].reduce((n, p) => n + p.update.length, 0) > 5 * 1024 * 1024) {
           this.blocked = true;
           this.setStatus("待同步内容过多，请导出草稿");
           return;
         }
-        this.setStatus(
-          this.ws?.readyState === 1 ? "正在同步" : "已保存到此设备 · 离线",
-        );
+        this.setStatus(this.ws?.readyState === 1 ? "正在同步" : "已保存到此设备 · 离线");
         this.flush();
       })
       .catch(() => {
@@ -153,8 +156,7 @@ export class DocumentProvider {
     this.setStatus("已保存到此设备 · 离线");
   };
   private send(data: object) {
-    if (this.ws?.readyState === 1)
-      this.ws.send(JSON.stringify({ v: VERSION, ...data }));
+    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ v: VERSION, ...data }));
   }
   private flush() {
     if (!this.synced || this.blocked) return;
@@ -186,9 +188,7 @@ export class DocumentProvider {
     if (this.stopped || this.blocked) return;
     this.synced = false;
     try {
-      const { data: t } = await api.post(
-        `/documents/${this.docId}/session-ticket`,
-      );
+      const { data: t } = await api.post(`/documents/${this.docId}/session-ticket`);
       if (this.stopped) return;
       this.role = t.role;
       await this.persist();
@@ -197,7 +197,7 @@ export class DocumentProvider {
       ws.onopen = () =>
         this.send({
           type: "auth",
-            docSchema: 4,
+          docSchema: 4,
           org: this.org,
           user: this.user,
           docId: this.docId,
@@ -254,13 +254,18 @@ export class DocumentProvider {
           this.members = m.members;
           this.emit();
         }
-          if(m.type==='metadata-changed'){this.metadataRevision++;this.emit();}
+        if (m.type === "metadata-changed") {
+          this.metadataRevision++;
+          this.emit();
+        }
         if (m.type === "error") {
           this.synced = false;
           this.setStatus(
-            m.code === "CLIENT_UPGRADE_REQUIRED" ? "编辑器已升级，请刷新页面；本地草稿保留" : m.code === "READ_ONLY"
-              ? "只读权限，草稿未上传"
-              : `同步失败：${m.code}`,
+            m.code === "CLIENT_UPGRADE_REQUIRED"
+              ? "编辑器已升级，请刷新页面；本地草稿保留"
+              : m.code === "READ_ONLY"
+                ? "只读权限，草稿未上传"
+                : `同步失败：${m.code}`,
           );
           if (
             [
@@ -316,10 +321,7 @@ export class DocumentProvider {
   }
   private schedule() {
     clearTimeout(this.timer);
-    this.timer = setTimeout(
-      () => this.connect(),
-      this.retry + Math.random() * 300,
-    );
+    this.timer = setTimeout(() => this.connect(), this.retry + Math.random() * 300);
     this.retry = Math.min(this.retry * 2, 30000);
   }
   selection(selection: Member["selection"]) {
@@ -351,9 +353,7 @@ export async function clearDocumentCaches(userId?: string) {
   await Promise.all(
     dbs
       .filter((d) =>
-        d.name?.startsWith(
-          `collabspace:v1:${location.origin}:${userId ? `${userId}:` : ""}`,
-        ),
+        d.name?.startsWith(`collabspace:v1:${location.origin}:${userId ? `${userId}:` : ""}`),
       )
       .map(
         (d) =>

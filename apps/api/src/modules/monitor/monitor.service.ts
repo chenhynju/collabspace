@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import {
   cpus,
   freemem,
@@ -9,13 +9,13 @@ import {
   platform,
   arch,
   type CpuInfo,
-} from 'node:os';
-import { statfsSync } from 'node:fs';
-import { monitorEventLoopDelay } from 'node:perf_hooks';
-import { createClient } from 'redis';
-import { SchedulerRegistry } from '@nestjs/schedule';
-import { PrismaService } from '../../prisma/prisma.service';
-import { RealtimeEventsService } from '../realtime/realtime-events.service';
+} from "node:os";
+import { statfsSync } from "node:fs";
+import { monitorEventLoopDelay } from "node:perf_hooks";
+import { createClient } from "redis";
+import { SchedulerRegistry } from "@nestjs/schedule";
+import { PrismaService } from "../../prisma/prisma.service";
+import { RealtimeEventsService } from "../realtime/realtime-events.service";
 
 type RedisClientType = ReturnType<typeof createClient>;
 
@@ -63,11 +63,15 @@ export class MonitorService implements OnModuleInit {
       });
     }
     // 同一用户可能多端连接：聚合计数
-    const users = new Map<string, { userId: string; name: string; email: string; connectionCount: number }>();
+    const users = new Map<
+      string,
+      { userId: string; name: string; email: string; connectionCount: number }
+    >();
     for (const c of connections) {
       const cur = users.get(c.userId);
       if (cur) cur.connectionCount += 1;
-      else users.set(c.userId, { userId: c.userId, name: c.name, email: c.email, connectionCount: 1 });
+      else
+        users.set(c.userId, { userId: c.userId, name: c.name, email: c.email, connectionCount: 1 });
     }
     return {
       totalConnections: connections.length,
@@ -80,7 +84,7 @@ export class MonitorService implements OnModuleInit {
   async forceLogout(socketId: string) {
     const sockets = await this.realtime.fetchSockets();
     const target = sockets.find((s) => s.id === socketId);
-    if (!target) return { ok: false, code: 'NOT_FOUND' };
+    if (!target) return { ok: false, code: "NOT_FOUND" };
     target.disconnect(true);
     return { ok: true };
   }
@@ -117,7 +121,7 @@ export class MonitorService implements OnModuleInit {
         loadAverage: loadavg(),
       },
       cpu: {
-        model: cpus()[0]?.model ?? 'unknown',
+        model: cpus()[0]?.model ?? "unknown",
         cores: cpus().length,
         usedPercent: this.cpuPercent,
       },
@@ -154,14 +158,14 @@ export class MonitorService implements OnModuleInit {
   > {
     const client = await this.getRedisClient();
     if (!client) {
-      return { enabled: false, reason: 'REDIS_URL 未配置或 Redis 不可达，系统以单节点模式运行' };
+      return { enabled: false, reason: "REDIS_URL 未配置或 Redis 不可达，系统以单节点模式运行" };
     }
     const [rawInfo, dbsize] = await Promise.all([client.info(), client.dbSize()]);
     const info: Record<string, string> = {};
-    for (const line of rawInfo.split('\n')) {
+    for (const line of rawInfo.split("\n")) {
       const t = line.trim();
-      if (!t || t.startsWith('#')) continue;
-      const idx = t.indexOf(':');
+      if (!t || t.startsWith("#")) continue;
+      const idx = t.indexOf(":");
       if (idx > 0) info[t.slice(0, idx)] = t.slice(idx + 1);
     }
     return { enabled: true, info, dbsize };
@@ -178,7 +182,7 @@ export class MonitorService implements OnModuleInit {
       url,
       socket: { connectTimeout: 2000, reconnectStrategy: false },
     });
-    client.on('error', () => undefined);
+    client.on("error", () => undefined);
     try {
       await client.connect();
       this.redisClient = client;
@@ -192,7 +196,12 @@ export class MonitorService implements OnModuleInit {
 
   listJobs() {
     const jobs = this.schedulerRegistry.getCronJobs();
-    const result: Array<{ name: string; running: boolean; nextExecution: string | null; lastExecution: string | null }> = [];
+    const result: Array<{
+      name: string;
+      running: boolean;
+      nextExecution: string | null;
+      lastExecution: string | null;
+    }> = [];
     for (const [name, job] of jobs) {
       let next: string | null = null;
       try {
@@ -216,12 +225,12 @@ export class MonitorService implements OnModuleInit {
     try {
       job = this.schedulerRegistry.getCronJob(name);
     } catch {
-      return { ok: false, code: 'NOT_FOUND' };
+      return { ok: false, code: "NOT_FOUND" };
     }
     const startedAt = new Date();
     // 只允许白名单内的任务手动触发（防止触发到内部任意 cron）
     if (!ALLOWED_MANUAL_JOBS.has(name)) {
-      return { ok: false, code: 'NOT_ALLOWED' };
+      return { ok: false, code: "NOT_ALLOWED" };
     }
     job.fireOnTick();
     (job as any)._lastRun = startedAt;
@@ -234,9 +243,7 @@ export class MonitorService implements OnModuleInit {
     const maxConnRows = await this.prisma.$queryRaw<{ setting: number }[]>`
       SELECT setting::int FROM pg_settings WHERE name = 'max_connections'`;
 
-    const stats = await this.prisma.$queryRaw<
-      { state: string; n: number }[]
-    >`
+    const stats = await this.prisma.$queryRaw<{ state: string; n: number }[]>`
       SELECT COALESCE(state, 'idle-in-tx(unknown)') AS state, count(*)::int AS n
       FROM pg_stat_activity
       WHERE datname = current_database()
@@ -279,9 +286,7 @@ export class MonitorService implements OnModuleInit {
     if (this.prevTick) {
       const idleDiff = snapshot.idle - this.prevTick.idle;
       const totalDiff = snapshot.total - this.prevTick.total;
-      this.cpuPercent = totalDiff > 0
-        ? Math.round((1 - idleDiff / totalDiff) * 1000) / 10
-        : 0;
+      this.cpuPercent = totalDiff > 0 ? Math.round((1 - idleDiff / totalDiff) * 1000) / 10 : 0;
     }
     this.prevTick = snapshot;
   }
@@ -289,9 +294,9 @@ export class MonitorService implements OnModuleInit {
 
 /** 可手动触发的 cron 白名单 */
 const ALLOWED_MANUAL_JOBS = new Set([
-  'BillingLifecycleService_scheduledRun',
-  'BillingLifecycleService_scheduledRun_1',
-  'ImRetentionService_dailyPurge',
+  "BillingLifecycleService_scheduledRun",
+  "BillingLifecycleService_scheduledRun_1",
+  "ImRetentionService_dailyPurge",
 ]);
 
 export interface ActivityRow {
@@ -308,7 +313,7 @@ function cpuTimes(list: CpuInfo[]) {
   let idle = 0;
   let total = 0;
   for (const c of list) {
-    for (const key of Object.keys(c.times) as Array<keyof CpuInfo['times']>) {
+    for (const key of Object.keys(c.times) as Array<keyof CpuInfo["times"]>) {
       total += c.times[key];
     }
     idle += c.times.idle;

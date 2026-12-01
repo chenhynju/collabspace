@@ -1,9 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
-import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
-import { AuditService, BusinessType } from '../audit/audit.service';
-import { RealtimeEventsService } from '../realtime/realtime-events.service';
+import { Injectable, Logger } from "@nestjs/common";
+import { Cron, CronExpression } from "@nestjs/schedule";
+import { Prisma } from "@prisma/client";
+import { PrismaService } from "../../prisma/prisma.service";
+import { AuditService, BusinessType } from "../audit/audit.service";
+import { RealtimeEventsService } from "../realtime/realtime-events.service";
 
 /**
  * 订阅生命周期执行者：周期性扫描到期订阅。
@@ -14,7 +14,7 @@ import { RealtimeEventsService } from '../realtime/realtime-events.service';
  *   PAST_DUE ──超过宽限 7 天──▶ CANCELED（降回 FREE）
  */
 const GRACE_DAYS = 7;
-const FREE_PLAN_CODE = 'FREE';
+const FREE_PLAN_CODE = "FREE";
 
 export interface LifecycleSummary {
   scanned: number;
@@ -32,7 +32,7 @@ export class BillingLifecycleService {
     private readonly realtime: RealtimeEventsService,
   ) {}
 
-  @Cron(CronExpression.EVERY_MINUTE, { name: 'BillingLifecycleService_scheduledRun' })
+  @Cron(CronExpression.EVERY_MINUTE, { name: "BillingLifecycleService_scheduledRun" })
   async scheduledRun(): Promise<void> {
     const summary = await this.run();
     if (summary.pastDue.length || summary.canceled.length) {
@@ -50,10 +50,7 @@ export class BillingLifecycleService {
       const now = new Date();
       const due = await tx.subscription.findMany({
         where: {
-          OR: [
-            { status: 'ACTIVE', currentPeriodEnd: { lte: now } },
-            { status: 'PAST_DUE' },
-          ],
+          OR: [{ status: "ACTIVE", currentPeriodEnd: { lte: now } }, { status: "PAST_DUE" }],
         },
       });
       summary.scanned = due.length;
@@ -62,27 +59,27 @@ export class BillingLifecycleService {
         const graceEnd = new Date(sub.currentPeriodEnd);
         graceEnd.setDate(graceEnd.getDate() + GRACE_DAYS);
 
-        if (sub.status === 'ACTIVE' && !sub.cancelAtPeriodEnd && graceEnd > now) {
+        if (sub.status === "ACTIVE" && !sub.cancelAtPeriodEnd && graceEnd > now) {
           // 进入宽限：扣款失败 → PAST_DUE，权益暂时保留
           await tx.subscription.update({
             where: { id: sub.id },
-            data: { status: 'PAST_DUE' },
+            data: { status: "PAST_DUE" },
           });
           await this.audit.record(tx, {
             organizationId: sub.organizationId,
             actorId: null,
-            title: '订阅生命周期',
+            title: "订阅生命周期",
             businessType: BusinessType.STATUS,
-            action: 'billing:subscription_past_due',
-            resourceType: 'Subscription',
+            action: "billing:subscription_past_due",
+            resourceType: "Subscription",
             resourceId: sub.id,
-            after: { status: 'PAST_DUE', graceUntil: graceEnd },
-            traceId: 'cron:billing-lifecycle',
-            requestMethod: 'CRON',
+            after: { status: "PAST_DUE", graceUntil: graceEnd },
+            traceId: "cron:billing-lifecycle",
+            requestMethod: "CRON",
           });
           summary.pastDue.push(sub.organizationId);
-          this.realtime.emitToOrg(sub.organizationId, 'billing:updated', {
-            status: 'PAST_DUE',
+          this.realtime.emitToOrg(sub.organizationId, "billing:updated", {
+            status: "PAST_DUE",
           });
           continue;
         }
@@ -90,26 +87,26 @@ export class BillingLifecycleService {
         // ACTIVE+取消到期，或 PAST_DUE 超宽限 → 终结并降回 FREE
         await tx.subscription.update({
           where: { id: sub.id },
-          data: { status: 'CANCELED' },
+          data: { status: "CANCELED" },
         });
         const before = { planId: sub.planId, status: sub.status };
         await this.downgradeToFree(tx, sub.organizationId);
         await this.audit.record(tx, {
           organizationId: sub.organizationId,
           actorId: null,
-          title: '订阅生命周期',
+          title: "订阅生命周期",
           businessType: BusinessType.STATUS,
-          action: 'billing:subscription_canceled',
-          resourceType: 'Subscription',
+          action: "billing:subscription_canceled",
+          resourceType: "Subscription",
           resourceId: sub.id,
           before,
-          after: { status: 'CANCELED', plan: FREE_PLAN_CODE },
-          traceId: 'cron:billing-lifecycle',
-          requestMethod: 'CRON',
+          after: { status: "CANCELED", plan: FREE_PLAN_CODE },
+          traceId: "cron:billing-lifecycle",
+          requestMethod: "CRON",
         });
         summary.canceled.push(sub.organizationId);
-        this.realtime.emitToOrg(sub.organizationId, 'billing:updated', {
-          status: 'CANCELED',
+        this.realtime.emitToOrg(sub.organizationId, "billing:updated", {
+          status: "CANCELED",
           plan: FREE_PLAN_CODE,
         });
       }
@@ -121,7 +118,7 @@ export class BillingLifecycleService {
   /** 降回 FREE：刷新组织 planId 与权益快照（保留不超过 FREE 额度的已用 AI 量） */
   private async downgradeToFree(tx: Prisma.TransactionClient, organizationId: string) {
     const freePlan = await tx.plan.findFirst({ where: { code: FREE_PLAN_CODE } });
-    if (!freePlan) throw new Error('FREE 套餐缺失，无法降级');
+    if (!freePlan) throw new Error("FREE 套餐缺失，无法降级");
 
     const existing = await tx.entitlement.findUnique({ where: { organizationId } });
     const aiUsed = Math.min(existing?.aiCreditsUsed ?? 0, freePlan.aiCredits);

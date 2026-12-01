@@ -1,5 +1,5 @@
-import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { DataScope } from '@prisma/client';
+import { createParamDecorator, ExecutionContext } from "@nestjs/common";
+import { DataScope } from "@prisma/client";
 
 /**
  * 服务端反查得到的组织上下文（不信任请求传入的 orgId）。

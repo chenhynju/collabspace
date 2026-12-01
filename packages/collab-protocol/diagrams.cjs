@@ -3,9 +3,7 @@
 const clean = (s) =>
   s
     .replace(/&quot;/g, '"')
-    .replace(/&#(10|34|40|41|91|93|123|124|125|60|62);/g, (_, n) =>
-      String.fromCharCode(Number(n)),
-    )
+    .replace(/&#(10|34|40|41|91|93|123|124|125|60|62);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/&amp;/g, "&");
 const quote = (s) =>
   String(s)
@@ -14,13 +12,10 @@ const quote = (s) =>
     .replace(/\n/g, "&#10;")
     .replace(/[\[\]{}()|<>]/g, (c) => `&#${c.charCodeAt(0)};`);
 function parseMermaid(input, makeId = () => globalThis.crypto.randomUUID()) {
-  if (typeof input !== "string" || input.length > 32000)
-    throw Error("源码最多32000字符");
+  if (typeof input !== "string" || input.length > 32000) throw Error("源码最多32000字符");
   if (input.includes("%%{") || /[<\t\u0000]/.test(input))
     throw Error("不支持HTML、指令或制表符；请使用普通文字和空格缩进");
-  const lines = input
-    .split(/\r?\n/)
-    .filter((l) => l.trim() && !l.trim().startsWith("%%"));
+  const lines = input.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith("%%"));
   const header = lines.shift()?.trim();
   const nodes = [],
     edges = [];
@@ -41,10 +36,8 @@ function parseMermaid(input, makeId = () => globalThis.crypto.randomUUID()) {
       let text = line.trim();
       const shape = text.match(/^[A-Za-z_][\w]*\(\((.*)\)\)$/);
       if (shape) text = shape[1];
-      else if (/[\[\]{}()]/.test(text))
-        throw Error(`第${i + 2}行：导图支持普通文字或id((根主题))`);
-      if (!text || text.length > 2000)
-        throw Error(`第${i + 2}行：主题文字不合法`);
+      else if (/[\[\]{}()]/.test(text)) throw Error(`第${i + 2}行：导图支持普通文字或id((根主题))`);
+      if (!text || text.length > 2000) throw Error(`第${i + 2}行：主题文字不合法`);
       if (rootIndent === undefined) rootIndent = indent;
       if (i > 0 && indent <= rootIndent)
         throw Error(`第${i + 2}行：仅支持一个根主题，其余主题必须缩进`);
@@ -64,35 +57,22 @@ function parseMermaid(input, makeId = () => globalThis.crypto.randomUUID()) {
     const token = (raw, line) => {
       const m = raw
         .trim()
-        .match(
-          /^([A-Za-z_][A-Za-z0-9_]{0,63})(?:\[(.*)\]|\{(.*)\}|\(\((.*)\)\))?$/,
-        );
+        .match(/^([A-Za-z_][A-Za-z0-9_]{0,63})(?:\[(.*)\]|\{(.*)\}|\(\((.*)\)\))?$/);
       if (!m || /^(subgraph|end|style|classDef|click|linkStyle)$/.test(m[1]))
-        throw Error(
-          `第${line}行：仅支持id、id[文字]、id{判断}、id((开始))和 -->|标签|`,
-        );
+        throw Error(`第${line}行：仅支持id、id[文字]、id{判断}、id((开始))和 -->|标签|`);
       let n = byName.get(m[1]);
       const label = m[2] ?? m[3] ?? m[4];
       const text = label?.replace(/^"(.*)"$/, "$1");
       if (!n) {
         n = make(
-          m[3] !== undefined
-            ? "diamond"
-            : m[4] !== undefined
-              ? "ellipse"
-              : "rect",
+          m[3] !== undefined ? "diamond" : m[4] !== undefined ? "ellipse" : "rect",
           text ?? m[1],
         );
         nodes.push(n);
         byName.set(m[1], n);
       } else if (text !== undefined) {
         n.text = clean(text);
-        n.type =
-          m[3] !== undefined
-            ? "diamond"
-            : m[4] !== undefined
-              ? "ellipse"
-              : "rect";
+        n.type = m[3] !== undefined ? "diamond" : m[4] !== undefined ? "ellipse" : "rect";
       }
       if (n.text.length > 2000) throw Error(`第${line}行：文字最多2000字符`);
       return n;
@@ -117,19 +97,13 @@ function parseMermaid(input, makeId = () => globalThis.crypto.randomUUID()) {
     let step = 0;
     while (pending.size && step < nodes.length) {
       const batch = [...pending].filter(
-        (id) =>
-          !edges.some(
-            (e) => e.binding.to === id && pending.has(e.binding.from),
-          ),
+        (id) => !edges.some((e) => e.binding.to === id && pending.has(e.binding.from)),
       );
       if (!batch.length) break;
       for (const id of batch) {
         pending.delete(id);
         for (const e of edges.filter((e) => e.binding.from === id))
-          ranks.set(
-            e.binding.to,
-            Math.max(ranks.get(e.binding.to), ranks.get(id) + 1),
-          );
+          ranks.set(e.binding.to, Math.max(ranks.get(e.binding.to), ranks.get(id) + 1));
       }
       step++;
     }
@@ -155,9 +129,7 @@ function parseMermaid(input, makeId = () => globalThis.crypto.randomUUID()) {
   return items;
 }
 function exportMermaid(items, mind = false) {
-  const nodes = items.filter(
-    (n) => n.type !== "connector" && n.type !== "arrow",
-  );
+  const nodes = items.filter((n) => n.type !== "connector" && n.type !== "arrow");
   const ids = new Map(nodes.map((n, i) => [n.id, "N" + i]));
   if (mind) {
     if (
@@ -174,12 +146,9 @@ function exportMermaid(items, mind = false) {
       seen.add(n.id);
       out.push(
         "  ".repeat(d + 1) +
-          (d === 0
-            ? ids.get(n.id) + "((" + quote(n.text) + "))"
-            : quote(n.text)),
+          (d === 0 ? ids.get(n.id) + "((" + quote(n.text) + "))" : quote(n.text)),
       );
-      for (const child of nodes.filter((c) => c.parent === n.id))
-        walk(child, d + 1);
+      for (const child of nodes.filter((c) => c.parent === n.id)) walk(child, d + 1);
     };
     walk(roots[0], 0);
     return out.join("\n");

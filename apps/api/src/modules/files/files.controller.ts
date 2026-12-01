@@ -1,6 +1,6 @@
-import { ResourceAccessGuard } from '../groups/resource-access.guard';
-import { ResourcePolicyService } from '../groups/resource-policy.service';
-import {OfficeService} from './office.service';
+import { ResourceAccessGuard } from "../groups/resource-access.guard";
+import { ResourcePolicyService } from "../groups/resource-policy.service";
+import { OfficeService } from "./office.service";
 import {
   Controller,
   Get,
@@ -17,24 +17,31 @@ import {
   NotFoundException,
   GoneException,
   UnauthorizedException,
-} from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import type { Request, Response } from 'express';
-import { createReadStream, mkdirSync, writeFileSync } from 'fs';
-import * as path from 'path';
-import { nanoid } from 'nanoid';
-import { PrismaService } from '../../prisma/prisma.service';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Public } from '../../common/decorators/public.decorator';
-import { AuditService, BusinessType } from '../audit/audit.service';
-import { IsOptional, IsString, IsInt, Min, Max } from 'class-validator';
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import type { Request, Response } from "express";
+import { createReadStream, mkdirSync, writeFileSync } from "fs";
+import * as path from "path";
+import { nanoid } from "nanoid";
+import { PrismaService } from "../../prisma/prisma.service";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { RequirePermissions } from "../../common/decorators/permissions.decorator";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Public } from "../../common/decorators/public.decorator";
+import { AuditService, BusinessType } from "../audit/audit.service";
+import { IsOptional, IsString, IsInt, Min, Max } from "class-validator";
 
-const UPLOAD_ROOT = path.resolve(process.env.UPLOAD_ROOT || path.join(process.cwd(), '.uploads'));
+const UPLOAD_ROOT = path.resolve(process.env.UPLOAD_ROOT || path.join(process.cwd(), ".uploads"));
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+
+// Multer exposes non-extended multipart filenames as latin1. Recover UTF-8 only
+// when the complete decode is valid, so already-correct Unicode names are kept.
+function uploadName(name: string) {
+  const decoded = Buffer.from(name, "latin1").toString("utf8");
+  return decoded.includes("\uFFFD") ? name : decoded;
+}
 
 class ShareDto {
   @IsOptional()
@@ -48,68 +55,79 @@ class ShareDto {
   ttlDays?: number;
 }
 
-@Controller('files')
+@Controller("files")
 export class FilesController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly resourcePolicy: ResourcePolicyService,
-    private readonly office:OfficeService,
+    private readonly office: OfficeService,
   ) {}
 
   /** 文件列表（可按项目过滤） */
   @Get()
   @UseGuards(OrgContextGuard, PermissionsGuard, ResourceAccessGuard)
-  @RequirePermissions('file:manage')
-  async list(@CurrentOrg() org: OrgContext, @Req() accessReq: Request,@CurrentUser() me:{id:string}, @Query('projectId') projectId?: string) {
+  @RequirePermissions("file:manage")
+  async list(
+    @CurrentOrg() org: OrgContext,
+    @Req() accessReq: Request,
+    @CurrentUser() me: { id: string },
+    @Query("projectId") projectId?: string,
+  ) {
     const rows = await this.prisma.withOrg(org.organizationId, (tx) =>
       tx.file.findMany({
         where: {
           organizationId: org.organizationId,
-          projectId: { in: (accessReq.accessibleProjectIds ?? []).filter(id => !projectId || id === projectId) },
+          projectId: {
+            in: (accessReq.accessibleProjectIds ?? []).filter(
+              (id) => !projectId || id === projectId,
+            ),
+          },
         },
         include: {
           uploadedBy: { select: { id: true, name: true } },
           project: { select: { id: true, name: true } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
       }),
     );
     // size 为 BigInt，JSON 无法直接序列化
-    const visible=this.office.storageReady?await this.office.visibleFiles({org:org.organizationId,user:me.id},rows):rows;
+    const visible = this.office.storageReady
+      ? await this.office.visibleFiles({ org: org.organizationId, user: me.id }, rows)
+      : rows;
     return visible.map(({ size, ...f }) => ({ ...f, size: size.toString() }));
   }
 
   /** 上传文件（multipart，字段名 file；同名文件自动升版本） */
-  @Post('upload')
+  @Post("upload")
   @UseGuards(OrgContextGuard, PermissionsGuard, ResourceAccessGuard)
-  @RequirePermissions('file:manage')
-  @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }),
-  )
+  @RequirePermissions("file:manage")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES } }))
   upload(
     @UploadedFile() file: Express.Multer.File,
-    @Body('projectId') projectId: string,
+    @Body("projectId") projectId: string,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
   ) {
-    if (!file) throw new BadRequestException({ code: 'FILE_REQUIRED', message: '缺少上传文件' });
+    if (!file) throw new BadRequestException({ code: "FILE_REQUIRED", message: "缺少上传文件" });
+    file.originalname = uploadName(file.originalname);
     if (!projectId) {
-      throw new BadRequestException({ code: 'PROJECT_REQUIRED', message: '缺少 projectId' });
+      throw new BadRequestException({ code: "PROJECT_REQUIRED", message: "缺少 projectId" });
     }
 
     return this.prisma.withOrg(org.organizationId, async (tx) => {
-      await this.resourcePolicy.assert(tx, org.organizationId, me.id, projectId, 'WRITE');
+      await this.resourcePolicy.assert(tx, org.organizationId, me.id, projectId, "WRITE");
       const project = await tx.project.findFirst({
         where: { id: projectId, organizationId: org.organizationId },
       });
-      if (!project) throw new BadRequestException({ code: 'PROJECT_INVALID', message: '项目不存在' });
+      if (!project)
+        throw new BadRequestException({ code: "PROJECT_INVALID", message: "项目不存在" });
 
       // 版本：同名取最新 +1
       const latest = await tx.file.findFirst({
         where: { projectId, name: file.originalname },
-        orderBy: { version: 'desc' },
+        orderBy: { version: "desc" },
       });
       const version = latest ? latest.version + 1 : 1;
 
@@ -126,7 +144,7 @@ export class FilesController {
           name: file.originalname,
           objectKey,
           size: BigInt(file.size),
-          mimeType: file.mimetype || 'application/octet-stream',
+          mimeType: file.mimetype || "application/octet-stream",
           version,
           uploadedById: me.id,
         },
@@ -135,15 +153,15 @@ export class FilesController {
       await this.audit.record(tx, {
         organizationId: org.organizationId,
         actorId: me.id,
-        title: '文件管理',
+        title: "文件管理",
         businessType: BusinessType.INSERT,
-        action: 'file:upload',
-        resourceType: 'File',
+        action: "file:upload",
+        resourceType: "File",
         resourceId: saved.id,
         after: { name: saved.name, version: saved.version, size: saved.size.toString() },
         traceId: req.traceId,
         ip: req.ip,
-        requestMethod: 'POST',
+        requestMethod: "POST",
       });
 
       return {
@@ -157,82 +175,106 @@ export class FilesController {
   }
 
   /** 组织成员下载（必须是该组织成员） */
-  @Get(':id/download')
+  @Get(":id/download")
   @UseGuards(OrgContextGuard, PermissionsGuard, ResourceAccessGuard)
-  @RequirePermissions('file:manage')
+  @RequirePermissions("file:manage")
   async download(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @CurrentOrg() org: OrgContext,
-    @CurrentUser() me:{id:string},
+    @CurrentUser() me: { id: string },
     @Res() res: Response,
   ) {
-    if(this.office.storageReady){
-      const current=await this.office.fileCurrent({org:org.organizationId,user:me.id},id);
-      if(current){res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Type',current.extension==='docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':current.extension==='xlsx'?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/vnd.openxmlformats-officedocument.presentationml.presentation');res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(current.name));return res.send(current.bytes)}
+    if (this.office.storageReady) {
+      const current = await this.office.fileCurrent({ org: org.organizationId, user: me.id }, id);
+      if (current) {
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader(
+          "Content-Type",
+          current.extension === "docx"
+            ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            : current.extension === "xlsx"
+              ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              : "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        );
+        res.setHeader(
+          "Content-Disposition",
+          "attachment; filename*=UTF-8''" + encodeURIComponent(current.name),
+        );
+        return res.send(current.bytes);
+      }
     }
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const file = await tx.file.findFirst({
         where: { id, organizationId: org.organizationId },
       });
-      if (!file) throw new NotFoundException({ code: 'NOT_FOUND', message: '文件不存在' });
+      if (!file) throw new NotFoundException({ code: "NOT_FOUND", message: "文件不存在" });
       this.streamFile(res, file);
     });
   }
 
   /** 创建共享链接（可指定访问用户与有效期） */
-  @Post(':id/share')
+  @Post(":id/share")
   @UseGuards(OrgContextGuard, PermissionsGuard, ResourceAccessGuard)
-  @RequirePermissions('file:share')
+  @RequirePermissions("file:share")
   share(
-    @Param('id') id: string,
+    @Param("id") id: string,
     @Body() dto: ShareDto,
     @CurrentOrg() org: OrgContext,
     @CurrentUser() me: { id: string },
     @Req() req: Request,
   ) {
-    return this.authorizeShare(org.organizationId,me.id,id).then(()=>this.prisma.withOrg(org.organizationId, async (tx) => {
-      const file = await tx.file.findFirst({
-        where: { id, organizationId: org.organizationId },
-      });
-      if (!file) throw new NotFoundException({ code: 'NOT_FOUND', message: '文件不存在' });
+    return this.authorizeShare(org.organizationId, me.id, id).then(() =>
+      this.prisma.withOrg(org.organizationId, async (tx) => {
+        const file = await tx.file.findFirst({
+          where: { id, organizationId: org.organizationId },
+        });
+        if (!file) throw new NotFoundException({ code: "NOT_FOUND", message: "文件不存在" });
 
-      const expiresAt = dto.ttlDays
-        ? new Date(Date.now() + dto.ttlDays * 24 * 60 * 60 * 1000)
-        : null;
+        const expiresAt = dto.ttlDays
+          ? new Date(Date.now() + dto.ttlDays * 24 * 60 * 60 * 1000)
+          : null;
 
-      const share = await tx.fileShare.create({
-        data: {
+        const share = await tx.fileShare.create({
+          data: {
+            organizationId: org.organizationId,
+            fileId: file.id,
+            sharedWithUserId: dto.sharedWithUserId ?? null,
+            expiresAt,
+          },
+        });
+
+        await this.audit.record(tx, {
           organizationId: org.organizationId,
-          fileId: file.id,
-          sharedWithUserId: dto.sharedWithUserId ?? null,
-          expiresAt,
-        },
-      });
+          actorId: me.id,
+          title: "文件管理",
+          businessType: BusinessType.INSERT,
+          action: "file:share",
+          resourceType: "FileShare",
+          resourceId: share.id,
+          after: { fileId: file.id, sharedWithUserId: share.sharedWithUserId },
+          traceId: req.traceId,
+          ip: req.ip,
+          requestMethod: "POST",
+        });
 
-      await this.audit.record(tx, {
-        organizationId: org.organizationId,
-        actorId: me.id,
-        title: '文件管理',
-        businessType: BusinessType.INSERT,
-        action: 'file:share',
-        resourceType: 'FileShare',
-        resourceId: share.id,
-        after: { fileId: file.id, sharedWithUserId: share.sharedWithUserId },
-        traceId: req.traceId,
-        ip: req.ip,
-        requestMethod: 'POST',
-      });
-
-      const webUrl = process.env.WEB_URL || 'http://localhost:3000';
-      return {
-        shareId: share.id,
-        url: `${webUrl}/files/shared/${share.id}`,
-        expiresAt: share.expiresAt,
-      };
-    }));
+        const webUrl = process.env.WEB_URL || "http://localhost:3000";
+        return {
+          shareId: share.id,
+          url: `${webUrl}/files/shared/${share.id}`,
+          expiresAt: share.expiresAt,
+        };
+      }),
+    );
   }
 
-  private async authorizeShare(org:string,user:string,id:string){if(this.office.storageReady&&await this.office.shareOffice({org,user},id))throw new BadRequestException({code:'OFFICE_USE_MEMBER_GRANTS',message:'Office 文件请在编辑器内授权成员，不使用匿名共享链接。'})}
+  private async authorizeShare(org: string, user: string, id: string) {
+    if (this.office.storageReady && (await this.office.shareOffice({ org, user }, id)))
+      throw new BadRequestException({
+        code: "OFFICE_USE_MEMBER_GRANTS",
+        message: "Office 文件请在编辑器内授权成员，不使用匿名共享链接。",
+      });
+  }
 
   /**
    * 访客凭共享 ID 下载（公开）。
@@ -240,9 +282,9 @@ export class FilesController {
    * 因此非成员无法越权读取。
    */
   @Public()
-  @Get('shared/:shareId/download')
+  @Get("shared/:shareId/download")
   async sharedDownload(
-    @Param('shareId') shareId: string,
+    @Param("shareId") shareId: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
@@ -250,40 +292,53 @@ export class FilesController {
     const located = await this.prisma.withShareLookup((tx) =>
       tx.fileShare.findUnique({ where: { id: shareId } }),
     );
-    if (!located) throw new NotFoundException({ code: 'SHARE_NOT_FOUND', message: '共享链接无效' });
+    if (!located) throw new NotFoundException({ code: "SHARE_NOT_FOUND", message: "共享链接无效" });
 
     return this.prisma.withOrg(located.organizationId, async (tx) => {
       const share = await tx.fileShare.findUnique({ where: { id: shareId } });
-      if (!share) throw new NotFoundException({ code: 'SHARE_NOT_FOUND', message: '共享链接无效' });
+      if (!share) throw new NotFoundException({ code: "SHARE_NOT_FOUND", message: "共享链接无效" });
 
       if (share.expiresAt && share.expiresAt.getTime() < Date.now()) {
-        throw new GoneException({ code: 'SHARE_EXPIRED', message: '共享链接已过期' });
+        throw new GoneException({ code: "SHARE_EXPIRED", message: "共享链接已过期" });
       }
       if (share.sharedWithUserId) {
         const currentUserId = (req.user as { id?: string } | undefined)?.id;
         if (!currentUserId) {
-          throw new UnauthorizedException({ code: 'LOGIN_REQUIRED', message: '该共享需登录指定账号' });
+          throw new UnauthorizedException({
+            code: "LOGIN_REQUIRED",
+            message: "该共享需登录指定账号",
+          });
         }
         if (currentUserId !== share.sharedWithUserId) {
-          throw new UnauthorizedException({ code: 'SHARE_USER_MISMATCH', message: '该共享不对当前账号开放' });
+          throw new UnauthorizedException({
+            code: "SHARE_USER_MISMATCH",
+            message: "该共享不对当前账号开放",
+          });
         }
       }
 
       const file = await tx.file.findUnique({ where: { id: share.fileId } });
-      if (!file) throw new NotFoundException({ code: 'NOT_FOUND', message: '文件不存在' });
-      if(this.office.storageReady&&await this.office.isOfficeFile(located.organizationId,file.id))throw new GoneException({code:'OFFICE_LINK_DISABLED',message:'此文件已启用 Office 协作，请登录并获得文件成员授权。'});
+      if (!file) throw new NotFoundException({ code: "NOT_FOUND", message: "文件不存在" });
+      if (
+        this.office.storageReady &&
+        (await this.office.isOfficeFile(located.organizationId, file.id))
+      )
+        throw new GoneException({
+          code: "OFFICE_LINK_DISABLED",
+          message: "此文件已启用 Office 协作，请登录并获得文件成员授权。",
+        });
       this.streamFile(res, file);
     });
   }
 
-  private streamFile(res: Response, file: { objectKey: string; name: string; mimeType: string; size: bigint }) {
+  private streamFile(
+    res: Response,
+    file: { objectKey: string; name: string; mimeType: string; size: bigint },
+  ) {
     const absPath = path.join(UPLOAD_ROOT, file.objectKey);
-    res.setHeader('Content-Type', file.mimeType);
-    res.setHeader('Content-Length', file.size.toString());
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${encodeURIComponent(file.name)}"`,
-    );
+    res.setHeader("Content-Type", file.mimeType);
+    res.setHeader("Content-Length", file.size.toString());
+    res.setHeader("Content-Disposition", `attachment; filename="${encodeURIComponent(file.name)}"`);
     const stream = createReadStream(absPath);
     stream.pipe(res);
   }

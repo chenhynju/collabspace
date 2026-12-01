@@ -76,8 +76,7 @@ const CATEGORIES: Category[] = [
       },
       {
         name: "曲面积分（对坐标）",
-        latex:
-          "\\iint_{\\Sigma} P \\, dy\\,dz + Q \\, dz\\,dx + R \\, dx\\,dy",
+        latex: "\\iint_{\\Sigma} P \\, dy\\,dz + Q \\, dz\\,dx + R \\, dx\\,dy",
       },
       {
         name: "曲线积分",

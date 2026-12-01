@@ -6,26 +6,30 @@ const { spawn } = require("node:child_process");
 const root = resolve(__dirname, ".."),
   apiDir = join(root, "apps/api"),
   req = createRequire(join(apiDir, "package.json"));
-const localName=process.env.COLLAB_LOCAL_NAME || 'collab-local';
-if(!/^[a-z0-9-]+$/.test(localName))throw new Error('Invalid local environment name');
-const dbPort=Number(process.env.COLLAB_LOCAL_DB_PORT || 5548);
-const webPort=Number(process.env.COLLAB_LOCAL_WEB_PORT || 43120);
-const apiPort=Number(process.env.COLLAB_LOCAL_API_PORT || 43121);
-const collabPort=Number(process.env.COLLAB_LOCAL_WS_PORT || 43122);
-const localRedisUrl=process.env.COLLAB_LOCAL_REDIS_URL||'redis://127.0.0.1:6399';
-const localRedis=new URL(localRedisUrl);
-if(!['redis:','rediss:'].includes(localRedis.protocol)||!['localhost','127.0.0.1','[::1]'].includes(localRedis.hostname))throw new Error('Disposable Redis must use a loopback endpoint');
-for(const port of [dbPort,webPort,apiPort,collabPort])if(!Number.isInteger(port)||port<1024||port>65535)throw new Error('Invalid local port');
+const localName = process.env.COLLAB_LOCAL_NAME || "collab-local";
+if (!/^[a-z0-9-]+$/.test(localName)) throw new Error("Invalid local environment name");
+const dbPort = Number(process.env.COLLAB_LOCAL_DB_PORT || 5548);
+const webPort = Number(process.env.COLLAB_LOCAL_WEB_PORT || 43120);
+const apiPort = Number(process.env.COLLAB_LOCAL_API_PORT || 43121);
+const collabPort = Number(process.env.COLLAB_LOCAL_WS_PORT || 43122);
+const localRedisUrl = process.env.COLLAB_LOCAL_REDIS_URL || "redis://127.0.0.1:6399";
+const localRedis = new URL(localRedisUrl);
+if (
+  !["redis:", "rediss:"].includes(localRedis.protocol) ||
+  !["localhost", "127.0.0.1", "[::1]"].includes(localRedis.hostname)
+)
+  throw new Error("Disposable Redis must use a loopback endpoint");
+for (const port of [dbPort, webPort, apiPort, collabPort])
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Invalid local port");
 const dir = join(root, ".test-runs", localName);
 mkdirSync(dir, { recursive: true });
-const skipSchemaPush=process.env.COLLAB_LOCAL_SKIP_SCHEMA_PUSH==='1';
-if(skipSchemaPush&&!existsSync(join(dir,'seeded')))throw new Error('Schema push may only be skipped for an initialized disposable database');
+const skipSchemaPush = process.env.COLLAB_LOCAL_SKIP_SCHEMA_PUSH === "1";
+if (skipSchemaPush && !existsSync(join(dir, "seeded")))
+  throw new Error("Schema push may only be skipped for an initialized disposable database");
 const env = {
   ...process.env,
-  DATABASE_ADMIN_URL:
-    `postgresql://teamspace:teamspace_dev_pwd@127.0.0.1:${dbPort}/collabspace`,
-  DATABASE_URL:
-    `postgresql://teamspace_app:teamspace_app_pwd@127.0.0.1:${dbPort}/collabspace`,
+  DATABASE_ADMIN_URL: `postgresql://teamspace:teamspace_dev_pwd@127.0.0.1:${dbPort}/collabspace`,
+  DATABASE_URL: `postgresql://teamspace_app:teamspace_app_pwd@127.0.0.1:${dbPort}/collabspace`,
   JWT_SECRET: "collabspace-local-synthetic-only-change-in-production",
   WEB_URL: `http://localhost:${webPort}`,
   APP_PORT: String(apiPort),
@@ -33,7 +37,7 @@ const env = {
   COLLAB_WS_URL: `ws://localhost:${collabPort}/collab`,
   NEXT_PUBLIC_API_URL: `http://localhost:${apiPort}/api/v1`,
   NEXT_PUBLIC_WS_URL: `http://localhost:${apiPort}`,
-  NEXT_DIST_DIR: '.next-'+localName,
+  NEXT_DIST_DIR: ".next-" + localName,
   REDIS_URL: localRedisUrl,
   BILLING_MODE: "sandbox",
   EMAIL_PROVIDER: "console",
@@ -47,9 +51,7 @@ function run(args, cwd = apiDir, extra = {}) {
       stdio: "inherit",
       windowsHide: true,
     });
-    p.on("exit", (c) =>
-      c === 0 ? ok() : no(new Error(`Command exited ${c}: ${args[0]}`)),
-    );
+    p.on("exit", (c) => (c === 0 ? ok() : no(new Error(`Command exited ${c}: ${args[0]}`))));
     p.on("error", no);
   });
 }
@@ -72,49 +74,33 @@ async function main() {
   await pg.start();
   const { Client } = require("../packages/collab-store/node_modules/pg");
   const admin = new Client({
-    connectionString: env.DATABASE_ADMIN_URL.replace(
-      "/collabspace",
-      "/postgres",
-    ),
+    connectionString: env.DATABASE_ADMIN_URL.replace("/collabspace", "/postgres"),
   });
   await admin.connect();
-  if (
-    !(
-      await admin.query("SELECT 1 FROM pg_database WHERE datname='collabspace'")
-    ).rowCount
-  )
+  if (!(await admin.query("SELECT 1 FROM pg_database WHERE datname='collabspace'")).rowCount)
     await admin.query("CREATE DATABASE collabspace");
   await admin.end();
-  if(process.env.COLLAB_LOCAL_SKIP_GENERATE!=='1')await run([req.resolve("prisma/build/index.js"), "generate"]);
-  if(!skipSchemaPush) await run(
-    [req.resolve("prisma/build/index.js"), "db", "push", "--skip-generate"],
-    apiDir,
-    { DATABASE_URL: env.DATABASE_ADMIN_URL },
-  );
+  if (process.env.COLLAB_LOCAL_SKIP_GENERATE !== "1")
+    await run([req.resolve("prisma/build/index.js"), "generate"]);
+  if (!skipSchemaPush)
+    await run([req.resolve("prisma/build/index.js"), "db", "push", "--skip-generate"], apiDir, {
+      DATABASE_URL: env.DATABASE_ADMIN_URL,
+    });
   if (!existsSync(join(dir, "seeded"))) {
-    await run([
-      req.resolve("ts-node/dist/bin.js"),
-      "--transpile-only",
-      "prisma/seed.ts",
-    ]);
+    await run([req.resolve("ts-node/dist/bin.js"), "--transpile-only", "prisma/seed.ts"]);
     writeFileSync(join(dir, "seeded"), "synthetic");
   }
   await run(
-    [
-      req.resolve("ts-node/dist/bin.js"),
-      "--transpile-only",
-      "scripts/create-app-role.ts",
-    ],
+    [req.resolve("ts-node/dist/bin.js"), "--transpile-only", "scripts/create-app-role.ts"],
     apiDir,
     { DATABASE_URL: env.DATABASE_ADMIN_URL },
   );
-  await run([
-    req.resolve("ts-node/dist/bin.js"),
-    "--transpile-only",
-    "scripts/enable-rls.ts",
-  ]);
+  await run([req.resolve("ts-node/dist/bin.js"), "--transpile-only", "scripts/enable-rls.ts"]);
   await run([join(root, "packages/collab-store/migrate.cjs")], root);
-  await require("../deploy/collabspace/apply-invitations.cjs").apply(env.DATABASE_ADMIN_URL,env.DATABASE_URL);
+  await require("../deploy/collabspace/apply-invitations.cjs").apply(
+    env.DATABASE_ADMIN_URL,
+    env.DATABASE_URL,
+  );
   const pool = new (require("../packages/collab-store/node_modules/pg").Pool)({
     connectionString: env.DATABASE_ADMIN_URL,
   });
@@ -124,9 +110,7 @@ async function main() {
     )
   ).rows;
   const orgs = (
-    await pool.query(
-      "SELECT id,slug FROM org_organization WHERE slug IN ('acme','globex')",
-    )
+    await pool.query("SELECT id,slug FROM org_organization WHERE slug IN ('acme','globex')")
   ).rows;
   const org = orgs.find((x) => x.slug === "acme").id,
     otherOrg = orgs.find((x) => x.slug === "globex").id;
@@ -173,25 +157,16 @@ async function main() {
   ];
   writeFileSync(
     join(dir, "config.json"),
-    JSON.stringify(
-      Object.fromEntries(keys.map((k) => [k, config[k]])),
-      null,
-      2,
-    ),
+    JSON.stringify(Object.fromEntries(keys.map((k) => [k, config[k]])), null, 2),
   );
   await pool.end();
   for (const [cwd, args] of [
-    [
-      apiDir,
-      [req.resolve("ts-node/dist/bin.js"), "--transpile-only", "src/main.ts"],
-    ],
+    [apiDir, [req.resolve("ts-node/dist/bin.js"), "--transpile-only", "src/main.ts"]],
     [join(root, "apps/collab"), ["src/server.cjs"]],
     [
       join(root, "apps/web"),
       [
-        createRequire(join(root, "apps/web/package.json")).resolve(
-          "next/dist/bin/next",
-        ),
+        createRequire(join(root, "apps/web/package.json")).resolve("next/dist/bin/next"),
         "dev",
         "-p",
         String(webPort),
@@ -206,9 +181,7 @@ async function main() {
         windowsHide: true,
       }),
     );
-  console.log(
-    `CollabSpace local web: http://localhost:${webPort}/projects/${project}/documents`,
-  );
+  console.log(`CollabSpace local web: http://localhost:${webPort}/projects/${project}/documents`);
 }
 async function stop(code = 0) {
   for (const p of children) p.kill();

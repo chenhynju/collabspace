@@ -56,9 +56,7 @@ test("two accounts concurrently insert at the same position and converge after a
       { t, org: config.TEST_ORG },
     );
     const p = await c.newPage();
-    await p.goto(
-      `${config.WEB_URL}/projects/${config.TEST_PROJECT}/documents/${d.id}`,
-    );
+    await p.goto(`${config.WEB_URL}/projects/${config.TEST_PROJECT}/documents/${d.id}`);
     const editor = p.getByRole("textbox", { name: "协作文档正文" });
     await expect(editor).toBeVisible();
     await expect(p.getByText("已保存到服务器", { exact: false })).toBeVisible();
@@ -85,18 +83,12 @@ test("two accounts concurrently insert at the same position and converge after a
     await a.p.keyboard.press("Control+Home");
     await b.editor.click();
     await b.p.keyboard.press("Control+Home");
-    await Promise.all([
-      a.p.keyboard.type("Alpha "),
-      b.p.keyboard.type("Beta "),
-    ]);
+    await Promise.all([a.p.keyboard.type("Alpha "), b.p.keyboard.type("Beta ")]);
     await saved(a);
     await saved(b);
-    await expect
-      .poll(async () => (await body(a)) === (await body(b)))
-      .toBe(true);
+    await expect.poll(async () => (await body(a)) === (await body(b))).toBe(true);
     let text = await body(a);
-    for (const word of ["Alpha", "Beta", "Base"])
-      expect(text.split(word).length - 1).toBe(1);
+    for (const word of ["Alpha", "Beta", "Base"]) expect(text.split(word).length - 1).toBe(1);
     evidence.phases.push({
       name: "same-position online inserts",
       text,
@@ -106,14 +98,9 @@ test("two accounts concurrently insert at the same position and converge after a
     await b.c.setOffline(true);
     await a.editor.press("Control+End");
     await b.editor.press("Control+End");
-    await Promise.all([
-      a.p.keyboard.type(" offline-A"),
-      b.p.keyboard.type(" offline-B"),
-    ]);
+    await Promise.all([a.p.keyboard.type(" offline-A"), b.p.keyboard.type(" offline-B")]);
     for (const c of [a, b])
-      await expect(
-        c.p.getByText("已保存到此设备 · 离线", { exact: false }),
-      ).toBeVisible();
+      await expect(c.p.getByText("已保存到此设备 · 离线", { exact: false })).toBeVisible();
     evidence.phases.push({
       name: "partition",
       a: await body(a),
@@ -123,9 +110,7 @@ test("two accounts concurrently insert at the same position and converge after a
     await Promise.all([a.c.setOffline(false), b.c.setOffline(false)]);
     await saved(a);
     await saved(b);
-    await expect
-      .poll(async () => (await body(a)) === (await body(b)))
-      .toBe(true);
+    await expect.poll(async () => (await body(a)) === (await body(b))).toBe(true);
     text = await body(a);
     for (const word of ["Alpha", "Beta", "Base", "offline-A", "offline-B"])
       expect(text.split(word).length - 1).toBe(1);
@@ -152,17 +137,14 @@ test("two accounts concurrently insert at the same position and converge after a
         })
       ).ok(),
     ).toBeTruthy();
-    const snapshot = await request.get(
-      `${api}/documents/${d.id}/versions/${versionId}`,
-      { headers },
-    );
+    const snapshot = await request.get(`${api}/documents/${d.id}/versions/${versionId}`, {
+      headers,
+    });
     expect(snapshot.ok()).toBeTruthy();
     const y = new Y.Doc();
     Y.applyUpdate(y, Buffer.from((await snapshot.json()).state, "base64"));
     const content = (n) =>
-      n instanceof Y.XmlText
-        ? n.toString()
-        : (n.toArray?.() || []).map(content).join("");
+      n instanceof Y.XmlText ? n.toString() : (n.toArray?.() || []).map(content).join("");
     const persisted = content(y.getXmlFragment("default"));
     expect(persisted).toBe(text);
     y.destroy();
@@ -170,8 +152,7 @@ test("two accounts concurrently insert at the same position and converge after a
     evidence.refreshedBoth = true;
     evidence.persistedSnapshotMatches = true;
     fs.writeFileSync(
-      process.env.COLLAB_CONFLICT_EVIDENCE ||
-        "evidence/collaboration/conflict-proof.json",
+      process.env.COLLAB_CONFLICT_EVIDENCE || "evidence/collaboration/conflict-proof.json",
       JSON.stringify(evidence, null, 2),
     );
     await a.p.screenshot({

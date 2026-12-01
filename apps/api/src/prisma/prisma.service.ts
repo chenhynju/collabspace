@@ -1,8 +1,8 @@
-import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from "@nestjs/common";
+import { PrismaClient } from "@prisma/client";
 
 // 事务内可用的 Prisma 客户端（单连接，保证 SET LOCAL 生效）
-export type TxClient = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
+export type TxClient = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -10,7 +10,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   async onModuleInit() {
     await this.$connect();
-    this.logger.log('Prisma connected');
+    this.logger.log("Prisma connected");
   }
 
   async onModuleDestroy() {

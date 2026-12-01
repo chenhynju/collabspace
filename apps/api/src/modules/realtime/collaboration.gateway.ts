@@ -7,15 +7,15 @@ import {
   ConnectedSocket,
   MessageBody,
   SubscribeMessage,
-} from '@nestjs/websockets';
-import {credentialMatches} from '../auth/credential-version';
-import { Logger } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
-import { Server, Socket } from 'socket.io';
-import { PrismaService } from '../../prisma/prisma.service';
-import { RealtimeEventsService } from './realtime-events.service';
-import { ResourcePolicyService } from '../groups/resource-policy.service';
+} from "@nestjs/websockets";
+import { credentialMatches } from "../auth/credential-version";
+import { Logger } from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import { ConfigService } from "@nestjs/config";
+import { Server, Socket } from "socket.io";
+import { PrismaService } from "../../prisma/prisma.service";
+import { RealtimeEventsService } from "./realtime-events.service";
+import { ResourcePolicyService } from "../groups/resource-policy.service";
 
 interface PresenceUser {
   userId: string;
@@ -66,7 +66,7 @@ export class CollaborationGateway
     private readonly events: RealtimeEventsService,
   ) {
     this.jwt = new JwtService({
-      secret: config.get<string>('JWT_SECRET') ?? 'dev-secret',
+      secret: config.get<string>("JWT_SECRET") ?? "dev-secret",
     });
   }
 
@@ -89,10 +89,12 @@ export class CollaborationGateway
       (client.handshake.query?.token as string | undefined);
     if (!raw) return null;
 
-    let userId = '';let credential:unknown;
+    let userId = "";
+    let credential: unknown;
     try {
       const payload = await this.jwt.verifyAsync(raw);
-      userId = payload.sub as string;credential=payload.pwd;
+      userId = payload.sub as string;
+      credential = payload.pwd;
     } catch {
       return null;
     }
@@ -100,11 +102,19 @@ export class CollaborationGateway
     // 以 JWT 中的 sub 建立用户上下文，反查账号仍然存在且未停用
     const user = await this.prisma.withUser(userId, (tx) =>
       tx.user.findFirst({
-        where: { id: userId, status: 'NORMAL' },
-        select: { id: true, name: true, email: true,passwordHash:true },
+        where: { id: userId, status: "NORMAL" },
+        select: { id: true, name: true, email: true, passwordHash: true },
       }),
     );
-    if (!user||!credentialMatches(credential,user.passwordHash,this.config.get<string>('JWT_SECRET','dev-secret'))) return null;
+    if (
+      !user ||
+      !credentialMatches(
+        credential,
+        user.passwordHash,
+        this.config.get<string>("JWT_SECRET", "dev-secret"),
+      )
+    )
+      return null;
 
     client.data.user = { id: user.id, name: user.name, email: user.email };
     if (!client.data.joined) client.data.joined = [];
@@ -134,7 +144,7 @@ export class CollaborationGateway
 
   /* ---------------- 房间管理 ---------------- */
 
-  @SubscribeMessage('project:open')
+  @SubscribeMessage("project:open")
   async openProject(
     @ConnectedSocket() client: CollabSocket,
     @MessageBody() body: { organizationId: string; projectId: string },
@@ -143,18 +153,18 @@ export class CollaborationGateway
     const user = await this.authenticate(client);
     if (!user) {
       client.disconnect(true);
-      return { ok: false, code: 'UNAUTHORIZED' };
+      return { ok: false, code: "UNAUTHORIZED" };
     }
     if (!body?.organizationId || !body?.projectId) return { ok: false };
 
     const allowed = await this.prisma.withUser(user.id, (tx) =>
       tx.membership.findFirst({
-        where: { organizationId: body.organizationId, status: 'ACTIVE' },
+        where: { organizationId: body.organizationId, status: "ACTIVE" },
       }),
     );
-    if (!allowed) return { ok: false, code: 'NOT_MEMBER' };
+    if (!allowed) return { ok: false, code: "NOT_MEMBER" };
     if (!(await this.resourcePolicy.socketAllowed(body.organizationId, user.id, body.projectId))) {
-      return { ok: false, code: 'PROJECT_NOT_FOUND' };
+      return { ok: false, code: "PROJECT_NOT_FOUND" };
     }
 
     // 离开此前的项目房间（每个连接一次只看一个项目）
@@ -170,17 +180,23 @@ export class CollaborationGateway
     return { ok: true };
   }
 
-  @SubscribeMessage('presence:request')
+  @SubscribeMessage("presence:request")
   async requestPresence(@ConnectedSocket() client: CollabSocket) {
-    if(!await this.authenticate(client)){client.disconnect(true);return;}
+    if (!(await this.authenticate(client))) {
+      client.disconnect(true);
+      return;
+    }
     const r = client.data.joined?.[0];
     if (r) await this.broadcastPresence(r.organizationId, r.projectId);
     return { ok: true };
   }
 
-  @SubscribeMessage('project:close')
+  @SubscribeMessage("project:close")
   async closeProject(@ConnectedSocket() client: CollabSocket) {
-    if(!await this.authenticate(client)){client.disconnect(true);return;}
+    if (!(await this.authenticate(client))) {
+      client.disconnect(true);
+      return;
+    }
     for (const r of client.data.joined) {
       client.leave(RealtimeEventsService.projectRoom(r.organizationId, r.projectId));
       client.leave(RealtimeEventsService.orgRoom(r.organizationId));
@@ -190,19 +206,71 @@ export class CollaborationGateway
     return { ok: true };
   }
 
+  /* ---------------- IM 输入状态（短暂事件，不持久化） ---------------- */
+
+  @SubscribeMessage("im:typing")
+  async imTyping(
+    @ConnectedSocket() client: CollabSocket,
+    @MessageBody() body: { organizationId: string; conversationId: string; typing: boolean },
+  ) {
+    const user = await this.authenticate(client);
+    if (!user) {
+      client.disconnect(true);
+      return { ok: false, code: "UNAUTHORIZED" };
+    }
+    if (!body?.organizationId || !body?.conversationId || typeof body.typing !== "boolean")
+      return { ok: false, code: "INVALID_INPUT" };
+    return this.prisma.withOrgUser(body.organizationId, user.id, async (tx) => {
+      const membership = await tx.conversationMember.findFirst({
+        where: {
+          organizationId: body.organizationId,
+          conversationId: body.conversationId,
+          userId: user.id,
+          status: "ACTIVE",
+        },
+        select: { id: true },
+      });
+      if (!membership) return { ok: false, code: "NOT_MEMBER" };
+      const members = await tx.conversationMember.findMany({
+        where: {
+          organizationId: body.organizationId,
+          conversationId: body.conversationId,
+          status: "ACTIVE",
+          userId: { not: user.id },
+        },
+        select: { userId: true },
+      });
+      this.events.emitToUsers(
+        members.map((member) => member.userId),
+        "im:typing",
+        {
+          organizationId: body.organizationId,
+          conversationId: body.conversationId,
+          userId: user.id,
+          userName: user.name,
+          typing: body.typing,
+        },
+      );
+      return { ok: true };
+    });
+  }
+
   /* ---------------- 光标 / presence ---------------- */
 
-  @SubscribeMessage('cursor:update')
+  @SubscribeMessage("cursor:update")
   async cursorUpdate(
     @ConnectedSocket() client: CollabSocket,
     @MessageBody() body: { x: number; y: number },
   ) {
-    if(!await this.authenticate(client)){client.disconnect(true);return;}
+    if (!(await this.authenticate(client))) {
+      client.disconnect(true);
+      return;
+    }
     const r = client.data.joined?.[0];
     if (!r || !Number.isFinite(body?.x)) return;
     client
       .to(RealtimeEventsService.projectRoom(r.organizationId, r.projectId))
-      .emit('cursor:updated', {
+      .emit("cursor:updated", {
         userId: client.data.user.id,
         name: client.data.user.name,
         color: colorFor(client.data.user.id),
@@ -222,7 +290,7 @@ export class CollaborationGateway
       const u = (s.data as SocketData).user;
       if (u) users.set(u.id, { userId: u.id, name: u.name, color: colorFor(u.id) });
     }
-    this.server.to(room).emit('presence:update', { users: [...users.values()] });
+    this.server.to(room).emit("presence:update", { users: [...users.values()] });
   }
 
   /** 周期性复校：成员关系失效则强制离开房间并通知房间其余成员 */
@@ -231,20 +299,26 @@ export class CollaborationGateway
     for (const s of sockets as unknown as CollabSocket[]) {
       const data = s.data as SocketData;
       if (!data.user) continue;
-      if(!await this.authenticate(s)){s.disconnect(true);continue;}
+      if (!(await this.authenticate(s))) {
+        s.disconnect(true);
+        continue;
+      }
       for (const r of data.joined) {
         const ms = await this.prisma.withUser(data.user.id, (tx) =>
           tx.membership.findFirst({
-            where: { organizationId: r.organizationId, status: 'ACTIVE' },
+            where: { organizationId: r.organizationId, status: "ACTIVE" },
           }),
         );
-        if (!ms || !(await this.resourcePolicy.socketAllowed(r.organizationId, data.user.id, r.projectId))) {
+        if (
+          !ms ||
+          !(await this.resourcePolicy.socketAllowed(r.organizationId, data.user.id, r.projectId))
+        ) {
           s.leave(RealtimeEventsService.projectRoom(r.organizationId, r.projectId));
           s.leave(RealtimeEventsService.orgRoom(r.organizationId));
           data.joined = data.joined.filter(
             (x) => !(x.organizationId === r.organizationId && x.projectId === r.projectId),
           );
-          s.emit('membership:revoked', { organizationId: r.organizationId });
+          s.emit("membership:revoked", { organizationId: r.organizationId });
           await this.broadcastPresence(r.organizationId, r.projectId);
         }
       }

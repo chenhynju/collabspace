@@ -55,9 +55,7 @@ test("diagram workspace: bound connectors, mind branches, Mermaid preview/import
       { token, org: config.TEST_ORG },
     );
     const p = await c.newPage();
-    await p.goto(
-      `${config.WEB_URL}/projects/${config.TEST_PROJECT}/documents/${doc.id}`,
-    );
+    await p.goto(`${config.WEB_URL}/projects/${config.TEST_PROJECT}/documents/${doc.id}`);
     await p.getByRole("button", { name: "自由画布", exact: true }).click();
     await expect(p.getByTestId("whiteboard-canvas")).toBeVisible();
     return p;
@@ -75,9 +73,7 @@ test("diagram workspace: bound connectors, mind branches, Mermaid preview/import
     await saved(v);
     const canvas = (p) => p.getByTestId("whiteboard-canvas"),
       shapes = (p) => canvas(p).getByTestId("board-shape");
-    await expect(
-      v.getByRole("button", { name: "思维导图模板", exact: true }),
-    ).toBeDisabled();
+    await expect(v.getByRole("button", { name: "思维导图模板", exact: true })).toBeDisabled();
     await a.getByRole("button", { name: "Mermaid 源码", exact: true }).click();
     await a
       .getByLabel("Mermaid 源码输入")
@@ -89,14 +85,10 @@ test("diagram workspace: bound connectors, mind branches, Mermaid preview/import
     await saved(a);
     await expect(shapes(b)).toHaveCount(5);
     await expect(shapes(v)).toHaveCount(5);
-    await a
-      .getByLabel("Mermaid 源码输入")
-      .fill("flowchart LR\nclick A javascript:alert(1)");
+    await a.getByLabel("Mermaid 源码输入").fill("flowchart LR\nclick A javascript:alert(1)");
     await a.getByRole("button", { name: "解析预览", exact: true }).click();
     await expect(a.locator('p[role="alert"]')).toBeVisible();
-    await expect(
-      a.getByRole("button", { name: "追加到白板", exact: true }),
-    ).toBeDisabled();
+    await expect(a.getByRole("button", { name: "追加到白板", exact: true })).toBeDisabled();
     await expect(shapes(b)).toHaveCount(5);
     await a.getByRole("button", { name: "Mermaid 源码", exact: true }).click();
     const edge = canvas(b).getByTestId("bound-connector").first(),
@@ -129,12 +121,8 @@ test("diagram workspace: bound connectors, mind branches, Mermaid preview/import
     ).toBeVisible();
     await a.context().setOffline(true);
     await a.getByRole("button", { name: "添加子主题", exact: true }).click();
-    await expect(
-      a.getByText("已保存到此设备 · 离线", { exact: false }),
-    ).toBeVisible();
-    await canvas(b)
-      .getByRole("button", { name: "diamond: 验收", exact: true })
-      .click();
+    await expect(a.getByText("已保存到此设备 · 离线", { exact: false })).toBeVisible();
+    await canvas(b).getByRole("button", { name: "diamond: 验收", exact: true }).click();
     await b.getByLabel("图形文字").fill("成员验收");
     await saved(b);
     await a.context().setOffline(false);

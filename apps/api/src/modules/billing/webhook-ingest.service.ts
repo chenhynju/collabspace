@@ -1,6 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import type { TxClient } from '../../prisma/prisma.service';
+import { Injectable, Logger } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import type { TxClient } from "../../prisma/prisma.service";
 
 /**
  * Webhook 归一化摄入服务（适配器模式的业务层）。
@@ -23,9 +23,9 @@ type EffectHandler = (
 
 const EFFECT_HANDLERS: Record<string, EffectHandler> = {
   // 授予额外 AI 额度（营销活动/补偿/充值包）
-  'entitlement.grant_ai_credits': async (tx, organizationId, payload) => {
+  "entitlement.grant_ai_credits": async (tx, organizationId, payload) => {
     const amount = Number(payload.amount) || 0;
-    if (amount <= 0) throw new Error('amount 必须为正数');
+    if (amount <= 0) throw new Error("amount 必须为正数");
     await tx.entitlement.update({
       where: { organizationId },
       data: { aiCreditsTotal: { increment: amount } },
@@ -34,7 +34,7 @@ const EFFECT_HANDLERS: Record<string, EffectHandler> = {
   },
 
   // 席位变更（渠道侧加购/减少席位）
-  'plan.seats_update': async (tx, organizationId, payload) => {
+  "plan.seats_update": async (tx, organizationId, payload) => {
     const seats = Number(payload.seatsIncluded) || 0;
     await tx.entitlement.update({
       where: { organizationId },
@@ -44,23 +44,23 @@ const EFFECT_HANDLERS: Record<string, EffectHandler> = {
   },
 
   // 订阅状态同步：以渠道为权威，刷新订阅状态/账期/席位
-  'subscription.activated': async (tx, organizationId, payload) =>
-    syncSubscription(tx, organizationId, 'ACTIVE', payload),
-  'subscription.past_due': async (tx, organizationId, payload) =>
-    syncSubscription(tx, organizationId, 'PAST_DUE', payload),
-  'subscription.canceled': async (tx, organizationId, payload) =>
-    syncSubscription(tx, organizationId, 'CANCELED', payload),
+  "subscription.activated": async (tx, organizationId, payload) =>
+    syncSubscription(tx, organizationId, "ACTIVE", payload),
+  "subscription.past_due": async (tx, organizationId, payload) =>
+    syncSubscription(tx, organizationId, "PAST_DUE", payload),
+  "subscription.canceled": async (tx, organizationId, payload) =>
+    syncSubscription(tx, organizationId, "CANCELED", payload),
 };
 
 async function syncSubscription(
   tx: TxClient,
   organizationId: string,
-  status: 'ACTIVE' | 'PAST_DUE' | 'CANCELED',
+  status: "ACTIVE" | "PAST_DUE" | "CANCELED",
   payload: Record<string, unknown>,
 ): Promise<string> {
   const latest = await tx.subscription.findFirst({
     where: { organizationId },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: "desc" },
   });
   if (!latest) {
     // 无本地订阅记录时不盲目创建（缺 planId），记录但忽略
@@ -74,7 +74,7 @@ async function syncSubscription(
   }
   const seats = Number(payload.seats);
   if (Number.isFinite(seats) && seats > 0) data.seats = seats;
-  if (typeof payload.cancelAtPeriodEnd === 'boolean') {
+  if (typeof payload.cancelAtPeriodEnd === "boolean") {
     data.cancelAtPeriodEnd = payload.cancelAtPeriodEnd;
   }
   await tx.subscription.update({ where: { id: latest.id }, data });
@@ -108,7 +108,7 @@ export class WebhookIngestService {
         },
       });
     } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
         return { duplicate: true, applied: null };
       }
       throw e;

@@ -56,9 +56,7 @@ test("three users collaborate, reconnect offline edits, comment, version and rec
     const p = await c.newPage();
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(`${web}/projects/${config.TEST_PROJECT}/documents/${doc.id}`);
-    await expect(
-      p.getByRole("textbox", { name: "协作文档正文" }),
-    ).toBeVisible();
+    await expect(p.getByRole("textbox", { name: "协作文档正文" })).toBeVisible();
     await expect(p.getByText("已保存到服务器", { exact: false })).toBeVisible();
     return { c, p, editor: p.getByRole("textbox", { name: "协作文档正文" }) };
   }
@@ -79,45 +77,30 @@ test("three users collaborate, reconnect offline edits, comment, version and rec
     await b.c.setOffline(true);
     await b.editor.press("End");
     await b.p.keyboard.type(" / offline review");
-    await expect(
-      b.p.getByText("已保存到此设备 · 离线", { exact: false }),
-    ).toBeVisible();
+    await expect(b.p.getByText("已保存到此设备 · 离线", { exact: false })).toBeVisible();
     await a.editor.press("End");
     await a.p.keyboard.type(" / owner approved");
     await b.c.setOffline(false);
     await expect(a.editor).toContainText("offline review");
     await expect(b.editor).toContainText("owner approved");
-    await expect(
-      b.p.getByText("已保存到服务器", { exact: false }),
-    ).toBeVisible();
+    await expect(b.p.getByText("已保存到服务器", { exact: false })).toBeVisible();
     await a.editor.press("Control+Home");
     await a.editor.press("Control+Shift+End");
-    await a.p
-      .getByRole("textbox", { name: "评论内容" })
-      .fill("Confirm the acceptance checklist");
-    await a.p
-      .getByRole("button", { name: "评论选中内容", exact: true })
-      .click();
-    await expect(
-      b.p.getByText("Confirm the acceptance checklist", { exact: true }),
-    ).toBeVisible({timeout:10000});
+    await a.p.getByRole("textbox", { name: "评论内容" }).fill("Confirm the acceptance checklist");
+    await a.p.getByRole("button", { name: "评论选中内容", exact: true }).click();
+    await expect(b.p.getByText("Confirm the acceptance checklist", { exact: true })).toBeVisible({
+      timeout: 10000,
+    });
     await b.p.getByRole("button", { name: "标记解决" }).click();
     await expect(a.p.getByText("已解决", { exact: false })).toBeVisible();
     await a.p.getByRole("button", { name: "历史版本", exact: true }).click();
-    await a.p
-      .getByRole("textbox", { name: "版本名称" })
-      .fill("Client approved v1");
+    await a.p.getByRole("textbox", { name: "版本名称" }).fill("Client approved v1");
     await expect(a.p.getByRole("button", { name: "创建版本" })).toBeEnabled();
     await a.p.getByRole("button", { name: "创建版本" }).click();
-    await expect(
-      a.p.getByText("Client approved v1", { exact: true }),
-    ).toBeVisible();
+    await expect(a.p.getByText("Client approved v1", { exact: true })).toBeVisible();
     await a.p.getByRole("button", { name: "只读预览" }).first().click();
     await expect(a.p.getByRole("dialog")).toContainText("Release requirements");
-    await expect(a.p.getByLabel("历史版本只读预览")).not.toHaveAttribute(
-      "contenteditable",
-      "true",
-    );
+    await expect(a.p.getByLabel("历史版本只读预览")).not.toHaveAttribute("contenteditable", "true");
     await a.p.getByRole("button", { name: "关闭预览" }).click();
     await a.p.screenshot({
       path: "evidence/collaboration/editor.png",
@@ -125,9 +108,9 @@ test("three users collaborate, reconnect offline edits, comment, version and rec
     });
     await a.p.getByRole("button", { name: "恢复为副本" }).first().click();
     await expect(a.p).not.toHaveURL(new RegExp(`${doc.id}$`));
-    await expect(
-      a.p.getByRole("textbox", { name: "协作文档正文" }),
-    ).toContainText("Release requirements");
+    await expect(a.p.getByRole("textbox", { name: "协作文档正文" })).toContainText(
+      "Release requirements",
+    );
     const copyId = a.p.url().split("/").pop();
     const denied = await request.get(`${api}/documents/${copyId}`, {
       headers: {
@@ -145,9 +128,7 @@ test("three users collaborate, reconnect offline edits, comment, version and rec
       data: { userId: config.TEST_MEMBER, role: "REMOVE" },
     });
     await b.c.setOffline(false);
-    await expect(
-      b.p.getByText("权限已撤销，未同步草稿可导出", { exact: false }),
-    ).toBeVisible();
+    await expect(b.p.getByText("权限已撤销，未同步草稿可导出", { exact: false })).toBeVisible();
     await expect(c.editor).not.toContainText("revoked draft");
     expect(errors).toEqual([]);
   } finally {

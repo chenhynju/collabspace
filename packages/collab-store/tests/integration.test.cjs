@@ -17,12 +17,8 @@ test(
     const c = await admin.connect();
     try {
       await s.assertRuntime();
-      await assert.rejects(
-        s.assertRuntime(admin),
-        /must not own tables or bypass RLS/,
-      );
-      const role = (await s.pool.query("SELECT current_user AS name")).rows[0]
-        .name;
+      await assert.rejects(s.assertRuntime(admin), /must not own tables or bypass RLS/);
+      const role = (await s.pool.query("SELECT current_user AS name")).rows[0].name;
       for (const change of [
         "ALTER TABLE collab_restore NO FORCE ROW LEVEL SECURITY",
         "DROP POLICY tenant ON collab_restore",
@@ -31,10 +27,7 @@ test(
         try {
           await c.query(change);
           await c.query('SET LOCAL ROLE "' + role.replaceAll('"', '""') + '"');
-          await assert.rejects(
-            s.assertRuntime(c),
-            /forced RLS and tenant policies/,
-          );
+          await assert.rejects(s.assertRuntime(c), /forced RLS and tenant policies/);
         } finally {
           await c.query("ROLLBACK");
         }
@@ -82,10 +75,9 @@ test(
       assert.equal(results[2].duplicate, true);
       assert.equal(
         (
-          await admin.query(
-            "SELECT count(*)::int n FROM collab_update WHERE document_id=$1",
-            [d.id],
-          )
+          await admin.query("SELECT count(*)::int n FROM collab_update WHERE document_id=$1", [
+            d.id,
+          ])
         ).rows[0].n,
         1,
       );
@@ -115,10 +107,9 @@ test(
       );
       assert.equal(
         (
-          await admin.query(
-            "SELECT count(*)::int n FROM collab_update WHERE document_id=$1",
-            [d.id],
-          )
+          await admin.query("SELECT count(*)::int n FROM collab_update WHERE document_id=$1", [
+            d.id,
+          ])
         ).rows[0].n,
         3,
       );
@@ -141,9 +132,7 @@ test(
     let ctx, other, viewer, project, id;
     try {
       const role = (
-        await db.query(
-          "SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user",
-        )
+        await db.query("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")
       ).rows[0];
       assert.equal(role.rolsuper, false);
       assert.equal(role.rolbypassrls, false);
@@ -184,10 +173,7 @@ test(
       try {
         const sync = await reconnected.sync(ctx, id, "AA==");
         const loaded = materialize(Buffer.from(sync.update, "base64"));
-        assert.match(
-          loaded.getXmlFragment("default").toString(),
-          /Durable approval/,
-        );
+        assert.match(loaded.getXmlFragment("default").toString(), /Durable approval/);
       } finally {
         await reconnected.close();
       }
@@ -203,10 +189,9 @@ test(
       await assert.rejects(s.consume(ctx, id, ticket.ticket), {
         code: "INVALID_TICKET",
       });
-      await assert.rejects(
-        s.grant(ctx, id, { userId: ctx.user, role: "REMOVE" }),
-        { code: "LAST_OWNER" },
-      );
+      await assert.rejects(s.grant(ctx, id, { userId: ctx.user, role: "REMOVE" }), {
+        code: "LAST_OWNER",
+      });
       await s.grant(ctx, id, { userId: viewer.user, role: "COMMENTER" });
       const audit = await s.tx(ctx, (c) =>
         c.query(
@@ -227,15 +212,13 @@ test(
       await s.thread(viewer, id, thread);
       await s.thread(viewer, id, thread);
       assert.equal((await s.threads(ctx, id)).length, 1);
-      await assert.rejects(
-        s.thread(viewer, id, { ...thread, body: "different" }),
-        { code: "IDEMPOTENCY_CONFLICT" },
-      );
+      await assert.rejects(s.thread(viewer, id, { ...thread, body: "different" }), {
+        code: "IDEMPOTENCY_CONFLICT",
+      });
       await s.resolve(viewer, id, thread.id, { revision: 1, resolved: true });
-      await assert.rejects(
-        s.resolve(viewer, id, thread.id, { revision: 1, resolved: false }),
-        { code: "REVISION_CONFLICT" },
-      );
+      await assert.rejects(s.resolve(viewer, id, thread.id, { revision: 1, resolved: false }), {
+        code: "REVISION_CONFLICT",
+      });
       const v = await s.version(ctx, id, {
         id: randomUUID(),
         name: "Accepted",
@@ -247,30 +230,23 @@ test(
       await assert.rejects(s.detail(viewer, copy.id), { code: "NOT_FOUND" });
       const preview = await s.preview(ctx, id, v.id);
       assert.match(
-        materialize(Buffer.from(preview.state, "base64"))
-          .getXmlFragment("default")
-          .toString(),
+        materialize(Buffer.from(preview.state, "base64")).getXmlFragment("default").toString(),
         /Durable approval/,
       );
       await s.grant(ctx, id, { userId: viewer.user, role: "REMOVE" });
       await assert.rejects(s.sync(viewer, id, "AA=="), { code: "NOT_FOUND" });
       await s.rename(ctx, id, { title: "Renamed", revision: 1 });
-      await assert.rejects(
-        s.rename(ctx, id, { title: "Lost edit", revision: 1 }),
-        { code: "REVISION_CONFLICT" },
-      );
+      await assert.rejects(s.rename(ctx, id, { title: "Lost edit", revision: 1 }), {
+        code: "REVISION_CONFLICT",
+      });
       await s.archive(ctx, id);
-      await assert.rejects(
-        s.update(ctx, id, { ...u, updateId: randomUUID() }),
-        { code: "DOCUMENT_ARCHIVED" },
-      );
+      await assert.rejects(s.update(ctx, id, { ...u, updateId: randomUUID() }), {
+        code: "DOCUMENT_ARCHIVED",
+      });
       await db.query("BEGIN");
-      await db.query("SELECT set_config('app.current_org_id',$1,true)", [
-        other.org,
-      ]);
+      await db.query("SELECT set_config('app.current_org_id',$1,true)", [other.org]);
       assert.equal(
-        (await db.query("SELECT id FROM collab_document WHERE id=$1", [id]))
-          .rowCount,
+        (await db.query("SELECT id FROM collab_document WHERE id=$1", [id])).rowCount,
         0,
       );
       await db.query("ROLLBACK");
@@ -336,17 +312,15 @@ test(
         false,
       );
       await s.grant(owner, d.id, { userId: memberId, role: "OWNER" });
-      await assert.rejects(
-        s.grant(owner, d.id, { userId: ownerId, role: "REMOVE" }),
-        { code: "LAST_OWNER" },
-      );
+      await assert.rejects(s.grant(owner, d.id, { userId: ownerId, role: "REMOVE" }), {
+        code: "LAST_OWNER",
+      });
       await s.grant(owner, d.id, { userId: memberId, role: "REMOVE" });
       await s.grant(owner, d.id, { userId: memberId, role: "EDITOR" });
       await assert.rejects(s.sync(member, d.id, "AA=="), { code: "NOT_FOUND" });
-      await admin.query(
-        "UPDATE prj_project SET visibility='ORGANIZATION' WHERE id=$1",
-        [projectId],
-      );
+      await admin.query("UPDATE prj_project SET visibility='ORGANIZATION' WHERE id=$1", [
+        projectId,
+      ]);
       doc.getText("proof").insert(0, "two");
       const visible = await s.update(owner, d.id, updates.at(-1));
       assert.equal(
@@ -391,10 +365,9 @@ test(
         "UPDATE org_membership SET status='SUSPENDED' WHERE organization_id=$1 AND user_id=$2",
         [org, memberId],
       );
-      await assert.rejects(
-        s.grant(owner, d.id, { userId: ownerId, role: "REMOVE" }),
-        { code: "LAST_OWNER" },
-      );
+      await assert.rejects(s.grant(owner, d.id, { userId: ownerId, role: "REMOVE" }), {
+        code: "LAST_OWNER",
+      });
       await s.grant(owner, d.id, { userId: memberId, role: "REMOVE" });
       await admin.query(
         "UPDATE org_membership SET status='ACTIVE' WHERE organization_id=$1 AND user_id=$2",
@@ -409,16 +382,10 @@ test(
       );
       await assert.rejects(s.sync(member, d.id, "AA=="), { code: "NOT_FOUND" });
     } finally {
-      await admin.query("DELETE FROM collab_document WHERE project_id=$1", [
-        projectId,
-      ]);
+      await admin.query("DELETE FROM collab_document WHERE project_id=$1", [projectId]);
       await admin.query("DELETE FROM prj_project WHERE id=$1", [projectId]);
-      await admin.query("DELETE FROM org_membership WHERE user_id=ANY($1)", [
-        [ownerId, memberId],
-      ]);
-      await admin.query("DELETE FROM sys_user WHERE id=ANY($1)", [
-        [ownerId, memberId],
-      ]);
+      await admin.query("DELETE FROM org_membership WHERE user_id=ANY($1)", [[ownerId, memberId]]);
+      await admin.query("DELETE FROM sys_user WHERE id=ANY($1)", [[ownerId, memberId]]);
       await s.close();
       await admin.end();
     }

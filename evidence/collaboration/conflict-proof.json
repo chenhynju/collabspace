@@ -1,6 +1,6 @@
 {
-  "url": "https://collabspace.purelamp.uk",
-  "documentId": "8c6a2d48-f464-4ab5-8920-1f31076a2f83",
+  "url": "http://localhost:43220",
+  "documentId": "52fb1cda-e85c-44a4-b94e-03d511cb84e4",
   "accounts": 2,
   "phases": [
     {
@@ -15,10 +15,10 @@
     },
     {
       "name": "reconnected",
-      "text": "Alpha Beta Base offline-A offline-B",
-      "sha256": "c7f0224ae6ddd46b3f1234483d1c0307aaa48e77183760c1dabba2eb6edc6b64",
+      "text": "Alpha Beta Base offline-B offline-A",
+      "sha256": "4c971a0bd8f6e62518a5e400aaeb28f9bba55f4a7afa03e062603c38f6a12191",
       "durableAcknowledged": true,
-      "reconnectMs": 14363
+      "reconnectMs": 2051
     }
   ],
   "status": "PASSED",

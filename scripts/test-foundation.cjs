@@ -12,9 +12,7 @@ const { createRequire } = require("node:module");
 const root = resolve(__dirname, ".."),
   cwd = join(root, "apps/api");
 const req = createRequire(join(cwd, "package.json"));
-const config = JSON.parse(
-  readFileSync(join(root, ".test-runs/collab-local/config.json"), "utf8"),
-);
+const config = JSON.parse(readFileSync(join(root, ".test-runs/collab-local/config.json"), "utf8"));
 for (const key of ["DATABASE_URL", "DATABASE_ADMIN_URL"]) {
   const url = new URL(config[key]);
   if (
@@ -38,17 +36,11 @@ const env = {
   EVIDENCE_DIR: dir,
 };
 let api, log;
-const reports = [
-  "acceptance-AT01-AT08.md",
-  "acceptance-AT09-im.md",
-  "acceptance-AT10-system.md",
-];
+const reports = ["acceptance-AT01-AT08.md", "acceptance-AT09-im.md", "acceptance-AT10-system.md"];
 const previous = new Map(
   reports.map((name) => [
     name,
-    existsSync(join(root, "evidence", name))
-      ? readFileSync(join(root, "evidence", name))
-      : null,
+    existsSync(join(root, "evidence", name)) ? readFileSync(join(root, "evidence", name)) : null,
   ]),
 );
 async function main() {
@@ -63,15 +55,12 @@ async function main() {
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
-  log = createWriteStream(
-    join(root, ".test-runs/collab-local/foundation-api.log"),
-  );
+  log = createWriteStream(join(root, ".test-runs/collab-local/foundation-api.log"));
   api.stdout.pipe(log);
   api.stderr.pipe(log);
   let ready = false;
   for (let attempt = 0; attempt < 60; attempt++) {
-    if (api.exitCode !== null)
-      throw Error("Isolated API exited before readiness");
+    if (api.exitCode !== null) throw Error("Isolated API exited before readiness");
     try {
       if (
         (
@@ -97,11 +86,7 @@ async function main() {
     const code = await new Promise((resolve, reject) => {
       const child = spawn(
         process.execPath,
-        [
-          req.resolve("ts-node/dist/bin.js"),
-          "--transpile-only",
-          `scripts/${name}`,
-        ],
+        [req.resolve("ts-node/dist/bin.js"), "--transpile-only", `scripts/${name}`],
         { cwd, env, windowsHide: true, stdio: "inherit" },
       );
       child.on("error", reject);
@@ -111,11 +96,7 @@ async function main() {
   }
   writeFileSync(
     join(dir, "results.json"),
-    JSON.stringify(
-      { date: new Date().toISOString(), api: env.API_BASE, results },
-      null,
-      2,
-    ),
+    JSON.stringify({ date: new Date().toISOString(), api: env.API_BASE, results }, null, 2),
   );
   if (results.some((r) => r.exitCode !== 0)) process.exitCode = 1;
 }
@@ -129,8 +110,7 @@ main()
     log?.end();
     for (const [name, bytes] of previous) {
       const target = join(root, "evidence", name);
-      if (existsSync(target))
-        writeFileSync(join(dir, name), readFileSync(target));
+      if (existsSync(target)) writeFileSync(join(dir, name), readFileSync(target));
       if (bytes) writeFileSync(target, bytes);
     }
   });

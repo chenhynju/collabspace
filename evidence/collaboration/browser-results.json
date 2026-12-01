@@ -16,10 +16,14 @@
     "preserveOutput": "always",
     "reporter": [
       [
-        "list"
+        "list",
+        null
       ],
       [
-        "json"
+        "json",
+        {
+          "outputFile": "evidence/collaboration/browser-results.json"
+        }
       ]
     ],
     "reportSlowTests": {
@@ -29,7 +33,7 @@
     "quiet": false,
     "projects": [
       {
-        "outputDir": "D:/appspace/collaboration/.test-runs/browser-predeploy-final",
+        "outputDir": "D:/appspace/collaboration/.test-runs/browser",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -54,13 +58,13 @@
   },
   "suites": [
     {
-      "title": "documents.spec.cjs",
-      "file": "documents.spec.cjs",
+      "title": "mermaid.spec.cjs",
+      "file": "mermaid.spec.cjs",
       "column": 0,
       "line": 0,
       "specs": [
         {
-          "title": "three users collaborate, reconnect offline edits, comment, version and recover a private copy",
+          "title": "Mermaid positioned history preview and restore retain source in a new private copy",
           "ok": true,
           "tags": [],
           "tests": [
@@ -75,12 +79,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 33477,
+                  "duration": 29086,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-10-20T01:55:12.586Z",
+                  "startTime": "2026-11-20T07:27:14.736Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -88,127 +92,9 @@
               "status": "expected"
             }
           ],
-          "id": "6dce67fb81c2d874da2f-4e82287b195a97cd1ae4",
-          "file": "documents.spec.cjs",
-          "line": 4,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "presence-comments.spec.cjs",
-      "file": "presence-comments.spec.cjs",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "same-user tabs deduplicate presence; disconnect expires and deleted-source comments remain visible",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 300000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "",
-              "projectName": "",
-              "results": [
-                {
-                  "workerIndex": 0,
-                  "parallelIndex": 0,
-                  "status": "passed",
-                  "duration": 32061,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-10-20T01:55:47.043Z",
-                  "annotations": [],
-                  "attachments": []
-                }
-              ],
-              "status": "expected"
-            }
-          ],
-          "id": "d8c2a2fddbd1944c7518-1c5601270db36d88e174",
-          "file": "presence-comments.spec.cjs",
-          "line": 5,
-          "column": 1
-        }
-      ]
-    },
-    {
-      "title": "reliability.spec.cjs",
-      "file": "reliability.spec.cjs",
-      "column": 0,
-      "line": 0,
-      "specs": [
-        {
-          "title": "lost durable ACK reconnects with the same update ID and never duplicates the committed edit",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 300000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "",
-              "projectName": "",
-              "results": [
-                {
-                  "workerIndex": 0,
-                  "parallelIndex": 0,
-                  "status": "passed",
-                  "duration": 13877,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-10-20T01:56:19.250Z",
-                  "annotations": [],
-                  "attachments": []
-                }
-              ],
-              "status": "expected"
-            }
-          ],
-          "id": "54ba89ed427ba53634c3-fc1df8031387903ab1a1",
-          "file": "reliability.spec.cjs",
-          "line": 37,
-          "column": 1
-        },
-        {
-          "title": "offline keystrokes survive closing the page and replay after reconnect without flooding",
-          "ok": true,
-          "tags": [],
-          "tests": [
-            {
-              "timeout": 180000,
-              "annotations": [],
-              "expectedStatus": "passed",
-              "projectId": "",
-              "projectName": "",
-              "results": [
-                {
-                  "workerIndex": 0,
-                  "parallelIndex": 0,
-                  "status": "passed",
-                  "duration": 24618,
-                  "errors": [],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-10-20T01:56:33.163Z",
-                  "annotations": [],
-                  "attachments": []
-                }
-              ],
-              "status": "expected"
-            }
-          ],
-          "id": "54ba89ed427ba53634c3-5a0d489db8e720c9ddbe",
-          "file": "reliability.spec.cjs",
-          "line": 95,
+          "id": "678693148c6dbbd63be4-a6dc691aed77a1b9b889",
+          "file": "mermaid.spec.cjs",
+          "line": 218,
           "column": 1
         }
       ]
@@ -216,9 +102,9 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-10-20T01:55:09.766Z",
-    "duration": 109073.383,
-    "expected": 4,
+    "startTime": "2026-11-20T07:27:10.697Z",
+    "duration": 36087.231,
+    "expected": 1,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0

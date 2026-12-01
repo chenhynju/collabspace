@@ -5,19 +5,17 @@
  * 运行：npx ts-node --transpile-only scripts/create-app-role.ts
  * 幂等：角色已存在时补齐密码与授权。
  */
-import { PrismaClient } from '@prisma/client';
-import 'dotenv/config';
+import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
 
 const prisma = new PrismaClient();
 
-const APP_ROLE = 'teamspace_app';
-const APP_PWD = 'teamspace_app_pwd';
+const APP_ROLE = "teamspace_app";
+const APP_PWD = "teamspace_app_pwd";
 
 // 表 owner：取管理连接串用户名（嵌入式为 teamspace，本机安装通常为 postgres）
-const adminUrl = process.env.DATABASE_ADMIN_URL ?? process.env.DATABASE_URL ?? '';
-const TABLE_OWNER = decodeURIComponent(
-  adminUrl.replace(/^[a-zA-Z]+:\/\/([^:]+):.*$/, '$1'),
-);
+const adminUrl = process.env.DATABASE_ADMIN_URL ?? process.env.DATABASE_URL ?? "";
+const TABLE_OWNER = decodeURIComponent(adminUrl.replace(/^[a-zA-Z]+:\/\/([^:]+):.*$/, "$1"));
 
 async function main() {
   await prisma.$executeRawUnsafe(`DO $$
@@ -31,9 +29,13 @@ async function main() {
     END IF;
   END $$;`);
 
-  await prisma.$executeRawUnsafe('GRANT USAGE, CREATE ON SCHEMA public TO teamspace_app');
-  await prisma.$executeRawUnsafe('GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO teamspace_app');
-  await prisma.$executeRawUnsafe('GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO teamspace_app');
+  await prisma.$executeRawUnsafe("GRANT USAGE, CREATE ON SCHEMA public TO teamspace_app");
+  await prisma.$executeRawUnsafe(
+    "GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO teamspace_app",
+  );
+  await prisma.$executeRawUnsafe(
+    "GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO teamspace_app",
+  );
 
   // 未来 db push 新建表（owner=teamspace）时自动授权
   await prisma.$executeRawUnsafe(`
@@ -46,8 +48,10 @@ async function main() {
   const rows: any = await prisma.$queryRaw`
     SELECT rolname, rolsuper, rolbypassrls FROM pg_roles
     WHERE rolname IN ('teamspace', 'teamspace_app') ORDER BY rolname`;
-  console.log('roles:', rows);
-  console.log('teamspace_app ready (use it in DATABASE_URL; admin scripts use DATABASE_ADMIN_URL).');
+  console.log("roles:", rows);
+  console.log(
+    "teamspace_app ready (use it in DATABASE_URL; admin scripts use DATABASE_ADMIN_URL).",
+  );
 }
 
 main()

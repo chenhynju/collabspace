@@ -1,11 +1,11 @@
-import { IsString, IsIn, IsObject, IsOptional } from 'class-validator';
+import { IsString, IsIn, IsObject, IsOptional } from "class-validator";
 
 export class SubscribeDto {
   @IsString()
   planCode: string;
 
   @IsOptional()
-  @IsIn(['monthly', 'yearly'])
+  @IsIn(["monthly", "yearly"])
   interval?: string;
 }
 

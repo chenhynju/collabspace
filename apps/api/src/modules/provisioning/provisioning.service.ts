@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
-import type { TxClient } from '../../prisma/prisma.service';
+import { Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import type { TxClient } from "../../prisma/prisma.service";
 
 /**
  * 组织开通：把系统模板角色克隆为组织角色，建立根部门与初始套餐权益。
@@ -16,7 +16,7 @@ export class ProvisioningService {
     const templates = await tx.role.findMany({
       where: { organizationId: null },
       include: { menus: true },
-      orderBy: { sort: 'asc' },
+      orderBy: { sort: "asc" },
     });
 
     const keyToId = new Map<string, string>();
@@ -59,11 +59,11 @@ export class ProvisioningService {
       data: {
         organizationId,
         name,
-        ancestors: '',
+        ancestors: "",
         parentId: null,
         orderNum: 0,
         leader: leaderUserId,
-        status: 'NORMAL',
+        status: "NORMAL",
       },
     });
   }
@@ -107,7 +107,7 @@ export class ProvisioningService {
       data: {
         organizationId,
         planId: plan.id,
-        status: 'ACTIVE',
+        status: "ACTIVE",
         currentPeriodStart: now,
         currentPeriodEnd: periodEnd,
         seats,

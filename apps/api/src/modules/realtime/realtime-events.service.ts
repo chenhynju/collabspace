@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import type { Server } from 'socket.io';
+import { Injectable } from "@nestjs/common";
+import type { Server } from "socket.io";
 
 /**
  * 服务端实时事件出口：业务模块（projects/tasks/billing）通过它向房间广播，

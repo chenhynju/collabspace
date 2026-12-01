@@ -1,11 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const {
-  validateBoard,
-  connectorPath,
-  layoutMindmap,
-} = require("@collabspace/protocol");
+const { validateBoard, connectorPath, layoutMindmap } = require("@collabspace/protocol");
 const node = (id, parent) => ({
   id,
   type: "mind",
@@ -78,17 +74,12 @@ test("connectors follow live geometry and invalid graph references are rejected 
   const from = { x: 0, y: 0, w: 100, h: 100 },
     to = { x: 300, y: 0, w: 100, h: 100 };
   assert.equal(connectorPath(from, to, "straight"), "M 100 50 L 300 50");
-  assert.notEqual(
-    connectorPath(from, to),
-    connectorPath(from, { ...to, y: 200 }),
-  );
+  assert.notEqual(connectorPath(from, to), connectorPath(from, { ...to, y: 200 }));
   assert.equal(connectorPath(from, from), "");
   assert.ok(
-    connectorPath(
-      { ...from, type: "diamond" },
-      { ...to, y: 300 },
-      "straight",
-    ).startsWith("M 75 75"),
+    connectorPath({ ...from, type: "diamond" }, { ...to, y: 300 }, "straight").startsWith(
+      "M 75 75",
+    ),
   );
   const orphan = layoutMindmap([two]);
   assert.ok(orphan[b]);
@@ -105,9 +96,7 @@ test("bounded Mermaid flowchart and mindmap imports retain graph semantics throu
     restored.filter((n) => n.type !== "connector").map((n) => n.text),
     ["开始", "通过？", "交付"],
   );
-  const mind = parseMermaid(
-    "mindmap\n root((项目))\n   需求\n     功能\n   验收",
-  );
+  const mind = parseMermaid("mindmap\n root((项目))\n   需求\n     功能\n   验收");
   assert.equal(mind.filter((n) => n.parent).length, 3);
   mind[1].text = '文字 [含] (括号) | &quot; "中文"';
   const again = parseMermaid(exportMermaid(mind, true));
@@ -158,13 +147,8 @@ test(
       await s.version(ctx, d.id, { id: version, name: "Diagram milestone" });
       copy = await s.restore(ctx, d.id, version, { id: randomUUID() });
       await assert.rejects(s.detail(viewer, copy.id), { code: "NOT_FOUND" });
-      const fresh = materialize(
-        Buffer.from((await s.sync(ctx, copy.id, "AA==")).update, "base64"),
-      );
-      assert.deepEqual(
-        fresh.getMap("shapes").toJSON(),
-        y.getMap("shapes").toJSON(),
-      );
+      const fresh = materialize(Buffer.from((await s.sync(ctx, copy.id, "AA==")).update, "base64"));
+      assert.deepEqual(fresh.getMap("shapes").toJSON(), y.getMap("shapes").toJSON());
       assert.notDeepEqual(Y.encodeStateVector(fresh), Y.encodeStateVector(y));
       fresh.destroy();
       y.getMap("shapes").get(items[0].id).set("parent", items[1].id);

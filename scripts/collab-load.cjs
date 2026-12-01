@@ -7,9 +7,7 @@ const Y = require("../packages/collab-store/node_modules/yjs");
 const { Store } = require("../packages/collab-store/index.cjs");
 const { start } = require("../apps/collab/src/server.cjs");
 const { once } = require("node:events");
-const config = JSON.parse(
-  readFileSync(".test-runs/collab-local/config.json", "utf8"),
-);
+const config = JSON.parse(readFileSync(".test-runs/collab-local/config.json", "utf8"));
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const ctx = { org: config.TEST_ORG, user: config.TEST_OWNER };
 const duration = Number(process.env.LOAD_SECONDS || 900),
@@ -48,10 +46,9 @@ async function scenario(name, documents, seconds) {
       const id = ids[i % documents],
         ticket = await store.ticket(ctx, id),
         doc = new Y.Doc(),
-        ws = new WebSocket(
-          `ws://127.0.0.1:${app.server.address().port}/collab`,
-          { origin: "http://collab-load.local" },
-        );
+        ws = new WebSocket(`ws://127.0.0.1:${app.server.address().port}/collab`, {
+          origin: "http://collab-load.local",
+        });
       const client = { ws, doc, id, index: i };
       clients.push(client);
       let ready;
@@ -157,8 +154,7 @@ async function scenario(name, documents, seconds) {
     cpu: os.cpus()[0].model,
     logicalCpus: os.cpus().length,
     memoryGiB: Math.round(os.totalmem() / 1024 ** 3),
-    network:
-      "Windows loopback, no artificial RTT; simultaneous development workload",
+    network: "Windows loopback, no artificial RTT; simultaneous development workload",
     scenarios: [],
   };
   for (const [name, docs, seconds] of [
@@ -167,10 +163,7 @@ async function scenario(name, documents, seconds) {
   ]) {
     console.log(`Starting ${name}: 20 clients, ${seconds}s`);
     result.scenarios.push(await scenario(name, docs, seconds));
-    writeFileSync(
-      "evidence/collaboration/load-results.json",
-      JSON.stringify(result, null, 2),
-    );
+    writeFileSync("evidence/collaboration/load-results.json", JSON.stringify(result, null, 2));
     console.log(JSON.stringify(result.scenarios.at(-1)));
   }
 })().catch((e) => {

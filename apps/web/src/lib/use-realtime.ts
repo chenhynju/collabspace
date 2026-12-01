@@ -1,6 +1,6 @@
-'use client';
-import { useEffect, useRef, useState } from 'react';
-import { io, type Socket } from 'socket.io-client';
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { io, type Socket } from "socket.io-client";
 
 export interface PresenceUserInfo {
   userId: string;
@@ -10,8 +10,8 @@ export interface PresenceUserInfo {
 
 /** Socket 服务地址：取 API origin（去掉 /api/v1 前缀） */
 function socketOrigin(): string {
-  const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
-  return base.replace(/\/api\/v1\/?$/, '');
+  const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api/v1";
+  return base.replace(/\/api\/v1\/?$/, "");
 }
 
 /**
@@ -25,55 +25,71 @@ export function useProjectRealtime(
   onMeetingChange?: () => void | Promise<void>,
 ) {
   const scope = JSON.stringify([organizationId, projectId]);
-  const [room, setRoom] = useState<{ scope: string; presence: PresenceUserInfo[]; connected: boolean }>({ scope, presence: [], connected: false });
+  const [room, setRoom] = useState<{
+    scope: string;
+    presence: PresenceUserInfo[];
+    connected: boolean;
+  }>({ scope, presence: [], connected: false });
   const changeRef = useRef(onTaskChange);
   changeRef.current = onTaskChange;
-  const meetingRef=useRef(onMeetingChange);meetingRef.current=onMeetingChange;
+  const meetingRef = useRef(onMeetingChange);
+  meetingRef.current = onMeetingChange;
 
   useEffect(() => {
     setRoom({ scope, presence: [], connected: false });
     if (!organizationId || !projectId) return;
-    const token = localStorage.getItem('access_token');
+    const token = localStorage.getItem("access_token");
     if (!token) return;
     let active = true;
 
     const socket: Socket = io(socketOrigin(), {
       auth: { token },
-      transports: ['websocket'],
+      transports: ["websocket"],
     });
 
     const openRoom = () => {
-      socket.emit('project:open', { organizationId, projectId }, (result?: { ok?: boolean }) => {
+      socket.emit("project:open", { organizationId, projectId }, (result?: { ok?: boolean }) => {
         if (!active || !socket.connected || !result?.ok) return;
         setRoom({ scope, presence: [], connected: true });
         // join 完成后主动拉一次 presence，避免错过 open 的副作用广播
-        socket.emit('presence:request');
-        void Promise.resolve().then(() => changeRef.current?.()).catch(() => undefined);
-        void Promise.resolve().then(() => meetingRef.current?.()).catch(() => undefined);
+        socket.emit("presence:request");
+        void Promise.resolve()
+          .then(() => changeRef.current?.())
+          .catch(() => undefined);
+        void Promise.resolve()
+          .then(() => meetingRef.current?.())
+          .catch(() => undefined);
       });
     };
     const triggerChange = () => changeRef.current?.();
 
-    socket.on('connect', () => {
+    socket.on("connect", () => {
       openRoom();
     });
-    socket.on('disconnect', () => setRoom({ scope, presence: [], connected: false }));
-    socket.on('presence:update', (p: { users: PresenceUserInfo[] }) =>
-      setRoom(current => current.scope === scope ? { ...current, presence: p.users ?? [] } : current),
+    socket.on("disconnect", () => setRoom({ scope, presence: [], connected: false }));
+    socket.on("presence:update", (p: { users: PresenceUserInfo[] }) =>
+      setRoom((current) =>
+        current.scope === scope ? { ...current, presence: p.users ?? [] } : current,
+      ),
     );
-    socket.on('meeting:changed',(hint:{organizationId?:string;projectId?:string})=>{if(hint?.organizationId===organizationId&&hint?.projectId===projectId)void meetingRef.current?.();});
-    socket.on('task:created', triggerChange);
-    socket.on('task:updated', triggerChange);
-    socket.on('task:deleted', triggerChange);
+    socket.on("meeting:changed", (hint: { organizationId?: string; projectId?: string }) => {
+      if (hint?.organizationId === organizationId && hint?.projectId === projectId)
+        void meetingRef.current?.();
+    });
+    socket.on("task:created", triggerChange);
+    socket.on("task:updated", triggerChange);
+    socket.on("task:deleted", triggerChange);
 
     return () => {
       active = false;
-      socket.emit('project:close');
+      socket.emit("project:close");
       socket.removeAllListeners();
       socket.disconnect();
     };
     // 仅在房间切换时重建连接
   }, [organizationId, projectId]);
 
-  return room.scope === scope ? { presence: room.presence, connected: room.connected } : { presence: [], connected: false };
+  return room.scope === scope
+    ? { presence: room.presence, connected: room.connected }
+    : { presence: [], connected: false };
 }

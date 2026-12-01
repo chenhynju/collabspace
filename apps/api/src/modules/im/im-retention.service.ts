@@ -1,8 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
-import { unlink } from 'fs/promises';
-import path from 'path';
-import { PrismaService } from '../../prisma/prisma.service';
+import { Injectable, Logger } from "@nestjs/common";
+import { Cron } from "@nestjs/schedule";
+import { unlink } from "fs/promises";
+import path from "path";
+import { PrismaService } from "../../prisma/prisma.service";
 
 /**
  * IM 消息保留策略：历史聊天记录落库，但强制只保留 3 天。
@@ -12,7 +12,7 @@ import { PrismaService } from '../../prisma/prisma.service';
  *   3. 无消息引用的残留附件（上传后未发送成功等）超过 3 天同样清除。
  */
 const RETENTION_DAYS = 3;
-const UPLOAD_ROOT = path.resolve(process.env.UPLOAD_ROOT || path.join(process.cwd(), '.uploads'));
+const UPLOAD_ROOT = path.resolve(process.env.UPLOAD_ROOT || path.join(process.cwd(), ".uploads"));
 
 export interface RetentionSummary {
   cutoff: string;
@@ -28,7 +28,7 @@ export class ImRetentionService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  @Cron('17 3 * * *', { name: 'ImRetentionService_dailyPurge' })
+  @Cron("17 3 * * *", { name: "ImRetentionService_dailyPurge" })
   async scheduledRun(): Promise<void> {
     const summary = await this.run();
     if (summary.messagesDeleted || summary.attachmentsDeleted) {
@@ -72,7 +72,11 @@ export class ImRetentionService {
           })
         : { count: 0 };
 
-      return { messagesDeleted: msgDel.count, attachments: allFiles, attachmentsDeleted: attDel.count };
+      return {
+        messagesDeleted: msgDel.count,
+        attachments: allFiles,
+        attachmentsDeleted: attDel.count,
+      };
     });
 
     // 物理文件删除在事务外执行（失败不影响已提交的数据库清理）

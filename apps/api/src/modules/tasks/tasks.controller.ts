@@ -10,25 +10,16 @@ import {
   UseGuards,
   Req,
   BadRequestException,
-} from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { Request } from 'express';
-import { ResourceAccessGuard } from '../groups/resource-access.guard';
-import { OrgContextGuard } from '../../common/guards/org-context.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.decorator';
-import {
-  IsString,
-  MinLength,
-  MaxLength,
-  IsOptional,
-  IsInt,
-  Min,
-  Max,
-  IsIn,
-} from 'class-validator';
-import { RealtimeEventsService } from '../realtime/realtime-events.service';
+} from "@nestjs/common";
+import { PrismaService } from "../../prisma/prisma.service";
+import { Request } from "express";
+import { ResourceAccessGuard } from "../groups/resource-access.guard";
+import { OrgContextGuard } from "../../common/guards/org-context.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { RequirePermissions } from "../../common/decorators/permissions.decorator";
+import { CurrentOrg, OrgContext } from "../../common/decorators/current-org.decorator";
+import { IsString, MinLength, MaxLength, IsOptional, IsInt, Min, Max, IsIn } from "class-validator";
+import { RealtimeEventsService } from "../realtime/realtime-events.service";
 
 class CreateTaskDto {
   @IsString()
@@ -72,7 +63,7 @@ class UpdateTaskDto {
   assigneeId?: string | null;
 
   @IsOptional()
-  @IsIn(['TODO', 'IN_PROGRESS', 'DONE'])
+  @IsIn(["TODO", "IN_PROGRESS", "DONE"])
   status?: string;
 
   @IsOptional()
@@ -82,7 +73,7 @@ class UpdateTaskDto {
   priority?: number;
 }
 
-@Controller('tasks')
+@Controller("tasks")
 @UseGuards(OrgContextGuard, PermissionsGuard, ResourceAccessGuard)
 export class TasksController {
   constructor(
@@ -91,8 +82,12 @@ export class TasksController {
   ) {}
 
   @Get()
-  @RequirePermissions('task:manage')
-  list(@CurrentOrg() org: OrgContext, @Req() accessReq: Request, @Query('projectId') projectId?: string) {
+  @RequirePermissions("task:manage")
+  list(
+    @CurrentOrg() org: OrgContext,
+    @Req() accessReq: Request,
+    @Query("projectId") projectId?: string,
+  ) {
     return this.prisma.withOrg(org.organizationId, (tx) =>
       tx.task.findMany({
         where: {
@@ -101,19 +96,20 @@ export class TasksController {
           ...(projectId ? { projectId } : {}),
         },
         include: { assignee: { select: { id: true, name: true } } },
-        orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       }),
     );
   }
 
   @Post()
-  @RequirePermissions('task:manage')
+  @RequirePermissions("task:manage")
   create(@Body() dto: CreateTaskDto, @CurrentOrg() org: OrgContext) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const project = await tx.project.findFirst({
         where: { id: dto.projectId, organizationId: org.organizationId },
       });
-      if (!project) throw new BadRequestException({ code: 'PROJECT_INVALID', message: '项目不存在' });
+      if (!project)
+        throw new BadRequestException({ code: "PROJECT_INVALID", message: "项目不存在" });
       const task = await tx.task.create({
         data: {
           organizationId: org.organizationId,
@@ -122,19 +118,19 @@ export class TasksController {
           description: dto.description,
           assigneeId: dto.assigneeId,
           priority: dto.priority ?? 2,
-          status: 'TODO',
+          status: "TODO",
         },
       });
-      this.realtime.emitToProject(org.organizationId, project.id, 'task:created', {
+      this.realtime.emitToProject(org.organizationId, project.id, "task:created", {
         taskId: task.id,
       });
       return task;
     });
   }
 
-  @Patch(':id')
-  @RequirePermissions('task:manage')
-  update(@Param('id') id: string, @Body() dto: UpdateTaskDto, @CurrentOrg() org: OrgContext) {
+  @Patch(":id")
+  @RequirePermissions("task:manage")
+  update(@Param("id") id: string, @Body() dto: UpdateTaskDto, @CurrentOrg() org: OrgContext) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const task = await tx.task.update({
         where: { id },
@@ -146,21 +142,21 @@ export class TasksController {
           priority: dto.priority,
         },
       });
-      this.realtime.emitToProject(org.organizationId, task.projectId, 'task:updated', {
+      this.realtime.emitToProject(org.organizationId, task.projectId, "task:updated", {
         taskId: task.id,
       });
       return task;
     });
   }
 
-  @Delete(':id')
-  @RequirePermissions('task:manage')
-  remove(@Param('id') id: string, @CurrentOrg() org: OrgContext) {
+  @Delete(":id")
+  @RequirePermissions("task:manage")
+  remove(@Param("id") id: string, @CurrentOrg() org: OrgContext) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
       const existing = await tx.task.findUnique({ where: { id } });
       await tx.task.delete({ where: { id } });
       if (existing) {
-        this.realtime.emitToProject(org.organizationId, existing.projectId, 'task:deleted', {
+        this.realtime.emitToProject(org.organizationId, existing.projectId, "task:deleted", {
           taskId: id,
         });
       }

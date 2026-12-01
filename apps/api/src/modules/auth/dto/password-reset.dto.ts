@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength, MaxLength } from 'class-validator';
+import { IsEmail, IsString, MinLength, MaxLength } from "class-validator";
 
 /** 忘记密码：提交注册邮箱 */
 export class ForgotPasswordDto {
