@@ -93,7 +93,7 @@ test("three users collaborate, reconnect offline edits, comment, version and rec
     });
     await b.p.getByRole("button", { name: "标记解决" }).click();
     await expect(a.p.getByText("已解决", { exact: false })).toBeVisible();
-    await a.p.getByRole("button", { name: "历史版本", exact: true }).click();
+    await a.p.locator("header").getByRole("button", { name: "历史版本", exact: true }).click();
     await a.p.getByRole("textbox", { name: "版本名称" }).fill("Client approved v1");
     await expect(a.p.getByRole("button", { name: "创建版本" })).toBeEnabled();
     await a.p.getByRole("button", { name: "创建版本" }).click();

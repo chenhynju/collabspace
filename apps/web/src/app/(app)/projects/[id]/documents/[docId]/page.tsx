@@ -1,6 +1,7 @@
 "use client";
 import { displayDateTime } from "@/lib/display-date";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { History } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -69,6 +70,7 @@ function Preview({
 export default function DocumentPage({ params }: { params: { id: string; docId: string } }) {
   const org = useAuthStore((s) => s.currentOrgId),
     user = useAuthStore((s) => s.user);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const historyExpanded = useRef(false);
   const [meta, setMeta] = useState<any>(null),

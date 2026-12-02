@@ -1,6 +1,6 @@
 {
-  "url": "http://localhost:43220",
-  "documentId": "52fb1cda-e85c-44a4-b94e-03d511cb84e4",
+  "url": "http://localhost:43120",
+  "documentId": "b9f91640-a066-4248-bbb8-f3d5a111dd4e",
   "accounts": 2,
   "phases": [
     {
@@ -15,10 +15,10 @@
     },
     {
       "name": "reconnected",
-      "text": "Alpha Beta Base offline-B offline-A",
-      "sha256": "4c971a0bd8f6e62518a5e400aaeb28f9bba55f4a7afa03e062603c38f6a12191",
+      "text": "Alpha Beta Base offline-A offline-B",
+      "sha256": "c7f0224ae6ddd46b3f1234483d1c0307aaa48e77183760c1dabba2eb6edc6b64",
       "durableAcknowledged": true,
-      "reconnectMs": 2051
+      "reconnectMs": 2048
     }
   ],
   "status": "PASSED",
